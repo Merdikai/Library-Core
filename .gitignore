@@ -1,0 +1,31 @@
+# .NET / Visual Studio / Rider
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.log
+.vs/
+.idea/
+TestResults/
+*.trx
+*.coverage
+
+# Node / Vite / React Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.env
+.env.local
+.env.*.local
+
+# Database / Secrets
+*.db
+*.sqlite
+appsettings.Production.json
+
+# OS / Misc
+.DS_Store
+Thumbs.db
+*.tmp
