@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, MapPin, Star, X } from 'lucide-react';
+import { BookOpen, BookmarkPlus, MapPin, Minus, Plus, Star, Trash2, X } from 'lucide-react';
 import { api } from '../services/api';
-import type { BookDto, BookReviewDto, MemberDto } from '../types/library';
+import type { BookDto, BookReviewDto, MemberDto, ReadingListDto } from '../types/library';
 
 interface Props {
   book: BookDto | null;
   members: MemberDto[];
+  readingLists: ReadingListDto[];
   onClose: () => void;
   onActionSuccess: (msg: string) => void;
 }
 
-export function BookDetailModal({ book, members, onClose, onActionSuccess }: Props) {
+export function BookDetailModal({ book, members, readingLists, onClose, onActionSuccess }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [reviews, setReviews] = useState<BookReviewDto[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<number>(members[0]?.id ?? 1);
+  const [selectedListId, setSelectedListId] = useState<number>(readingLists[0]?.id ?? 0);
   const [rating, setRating] = useState(5);
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewComment, setReviewComment] = useState('');
@@ -27,17 +29,18 @@ export function BookDetailModal({ book, members, onClose, onActionSuccess }: Pro
       if (!dialog.open) dialog.showModal();
       api.getBookReviews(book.id).then(setReviews).catch(() => setReviews([]));
       if (members.length > 0) setSelectedMemberId(members[0].id);
+      if (readingLists.length > 0) setSelectedListId(readingLists[0].id);
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [book, members]);
+  }, [book, members, readingLists]);
 
   const handleBorrow = async () => {
     if (!book) return;
     setBusy(true);
     try {
       await api.borrowBook({ memberId: selectedMemberId, bookId: book.id, branchId: book.branchId });
-      onActionSuccess(`Checked out "${book.title}" successfully.`);
+      onActionSuccess(`Checked out "${book.title}".`);
       onClose();
     } catch (e) {
       onActionSuccess(e instanceof Error ? e.message : 'Unable to borrow book.');
@@ -55,6 +58,47 @@ export function BookDetailModal({ book, members, onClose, onActionSuccess }: Pro
       onClose();
     } catch (e) {
       onActionSuccess(e instanceof Error ? e.message : 'Unable to place reservation.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAdjustInventory = async (delta: number) => {
+    if (!book) return;
+    setBusy(true);
+    try {
+      await api.adjustInventory(book.id, delta);
+      onActionSuccess(`Updated copy count (${delta > 0 ? '+1' : '-1'}).`);
+      onClose();
+    } catch (e) {
+      onActionSuccess(e instanceof Error ? e.message : 'Unable to adjust inventory.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddToList = async () => {
+    if (!book || !selectedListId) return;
+    setBusy(true);
+    try {
+      await api.addBookToReadingList(selectedListId, book.id);
+      onActionSuccess(`Added "${book.title}" to reading list.`);
+    } catch (e) {
+      onActionSuccess(e instanceof Error ? e.message : 'Failed to add to reading list.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!book) return;
+    setBusy(true);
+    try {
+      await api.deleteBook(book.id);
+      onActionSuccess(`Removed "${book.title}" from catalog.`);
+      onClose();
+    } catch (e) {
+      onActionSuccess(e instanceof Error ? e.message : 'Failed to delete book.');
     } finally {
       setBusy(false);
     }
@@ -94,34 +138,34 @@ export function BookDetailModal({ book, members, onClose, onActionSuccess }: Pro
       }}
     >
       {book && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           <div className="dialog-head">
             <div>
-              <span className="badge" style={{ marginBottom: '0.5rem' }}>{book.categoryName}</span>
-              <h1 id="book-modal-title" style={{ fontSize: '1.45rem' }}>{book.title}</h1>
-              {book.subtitle && <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{book.subtitle}</p>}
+              <span className="badge" style={{ marginBottom: '0.45rem' }}>{book.categoryName}</span>
+              <h1 id="book-modal-title" style={{ fontSize: '1.35rem' }}>{book.title}</h1>
+              {book.subtitle && <p style={{ margin: '0.2rem 0 0', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>{book.subtitle}</p>}
             </div>
             <button type="button" className="btn" onClick={onClose} aria-label="Close dialog">
               <X size={16} />
             </button>
           </div>
 
-          <p style={{ margin: 0, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.55 }}>
             {book.description || 'No synopsis available for this volume.'}
           </p>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
-            <span className="badge mono">ISBN: {book.isbn}</span>
-            <span className="badge"><BookOpen size={13} /> {book.pageCount} pages</span>
-            <span className="badge"><MapPin size={13} /> Shelf {book.shelfLocation || 'Main'}</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <span className="badge mono">ISBN {book.isbn}</span>
+            <span className="badge"><BookOpen size={13} /> {book.pageCount} pp</span>
+            <span className="badge"><MapPin size={13} /> {book.shelfLocation || 'Main'}</span>
             <span className="badge amber"><Star size={13} /> {book.averageRating.toFixed(1)} ({book.reviewCount})</span>
             <span className={`badge ${book.availableCopies > 0 ? 'available' : 'unavailable'}`}>
               {book.availableCopies} / {book.totalCopies} available
             </span>
           </div>
 
-          <div className="panel" style={{ padding: '1rem', background: 'var(--bg-elevated)' }}>
-            <div className="field" style={{ marginBottom: '0.75rem' }}>
+          <div className="panel" style={{ padding: '0.9rem', background: 'var(--bg-elevated)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div className="field">
               <label htmlFor="borrow-member-select">Member Account</label>
               <select
                 id="borrow-member-select"
@@ -136,52 +180,59 @@ export function BookDetailModal({ book, members, onClose, onActionSuccess }: Pro
                 ))}
               </select>
             </div>
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
               <button type="button" className="btn btn-primary" disabled={busy || book.availableCopies <= 0} onClick={handleBorrow}>
-                Check Out Volume
+                Check Out
               </button>
               <button type="button" className="btn" disabled={busy} onClick={handleReserve}>
-                Place Hold / Reserve
+                Reserve Hold
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => handleAdjustInventory(1)} title="Add 1 copy">
+                <Plus size={14} /> Copy
+              </button>
+              <button type="button" className="btn" disabled={busy || book.totalCopies <= 1} onClick={() => handleAdjustInventory(-1)} title="Remove 1 copy">
+                <Minus size={14} /> Copy
+              </button>
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={handleDelete} style={{ marginInlineStart: 'auto' }} title="Archive volume">
+                <Trash2 size={14} />
               </button>
             </div>
+
+            {readingLists.length > 0 && (
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', paddingTop: '0.5rem', borderTop: '1px solid var(--border-subtle)' }}>
+                <select className="select" value={selectedListId} onChange={(e) => setSelectedListId(Number(e.target.value))}>
+                  {readingLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+                <button type="button" className="btn" disabled={busy} onClick={handleAddToList} style={{ whiteSpace: 'nowrap' }}>
+                  <BookmarkPlus size={14} /> Save to List
+                </button>
+              </div>
+            )}
           </div>
 
           <div>
-            <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem' }}>Reader Reviews ({reviews.length})</h3>
-            <form onSubmit={handleReviewSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '1rem' }}>
+            <h3 style={{ fontSize: '0.95rem', marginBottom: '0.65rem' }}>Reader Reviews ({reviews.length})</h3>
+            <form onSubmit={handleReviewSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.9rem' }}>
               <div className="form-grid">
-                <input
-                  className="input"
-                  placeholder="Review headline"
-                  value={reviewTitle}
-                  onChange={(e) => setReviewTitle(e.target.value)}
-                />
+                <input className="input" placeholder="Headline" value={reviewTitle} onChange={(e) => setReviewTitle(e.target.value)} />
                 <select className="select" value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-                  {[5, 4, 3, 2, 1].map((r) => (
-                    <option key={r} value={r}>{r} Stars</option>
-                  ))}
+                  {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r} Stars</option>)}
                 </select>
               </div>
-              <textarea
-                className="textarea"
-                rows={2}
-                placeholder="Share your architectural or literary notes..."
-                value={reviewComment}
-                onChange={(e) => setReviewComment(e.target.value)}
-              />
-              <button type="submit" className="btn" disabled={busy}>Publish Review</button>
+              <textarea className="textarea" rows={2} placeholder="Write a concise review..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+              <button type="submit" className="btn" disabled={busy} style={{ alignSelf: 'flex-start' }}>Publish Review</button>
             </form>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
               {reviews.map((rev) => (
-                <div key={rev.id} className="panel" style={{ padding: '0.85rem', background: 'var(--bg-elevated)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.3rem' }}>
+                <div key={rev.id} className="panel" style={{ padding: '0.75rem', background: 'var(--bg-elevated)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem', fontSize: '0.86rem' }}>
                     <strong>{rev.title}</strong>
                     <span className="badge amber">★ {rev.rating}</span>
                   </div>
-                  <p style={{ margin: '0 0 0.35rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{rev.comment}</p>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    — {rev.memberName} {rev.isVerifiedBorrower ? '• Verified Borrower' : ''}
+                  <p style={{ margin: '0 0 0.25rem', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{rev.comment}</p>
+                  <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                    {rev.memberName} {rev.isVerifiedBorrower ? '• Verified Borrower' : ''}
                   </span>
                 </div>
               ))}

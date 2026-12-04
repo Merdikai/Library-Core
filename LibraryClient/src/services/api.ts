@@ -1,4 +1,5 @@
 import type {
+  AuditLogDto,
   AuthResponseDto,
   AuthorDto,
   BookDto,
@@ -8,7 +9,9 @@ import type {
   DashboardAnalyticsDto,
   LoanDto,
   MemberDto,
+  NotificationDto,
   PagedResult,
+  ReadingListDto,
   ReservationDto,
 } from '../types/library';
 
@@ -69,13 +72,21 @@ export const api = {
     request<BookReviewDto>(`/books/${id}/reviews`, { method: 'POST', body: JSON.stringify(payload) }),
 
   getAuthors: () => request<AuthorDto[]>('/authors'),
+  createAuthor: (payload: { firstName: string; lastName: string; nationality?: string; bio?: string }) =>
+    request<AuthorDto>('/authors', { method: 'POST', body: JSON.stringify(payload) }),
   getCategories: () => request<CategoryDto[]>('/categories'),
+  createCategory: (payload: { name: string; description?: string; accentColor?: string }) =>
+    request<CategoryDto>('/categories', { method: 'POST', body: JSON.stringify(payload) }),
   getBranches: () => request<BranchDto[]>('/branches'),
+  createBranch: (payload: { name: string; code: string; address: string; city: string; phone: string; email: string; openingHours: string; seatingCapacity: number; isMainBranch: boolean }) =>
+    request<BranchDto>('/branches', { method: 'POST', body: JSON.stringify(payload) }),
 
   getMembers: (search = '', page = 1) =>
     request<PagedResult<MemberDto>>(`/members?search=${encodeURIComponent(search)}&page=${page}&pageSize=20`),
-  createMember: (payload: Record<string, unknown>) =>
+  createMember: (payload: { fullName: string; email: string; phoneNumber?: string; tier: number; preferredBranchId?: number }) =>
     request<MemberDto>('/members', { method: 'POST', body: JSON.stringify(payload) }),
+  toggleMemberStatus: (id: number, isActive: boolean) =>
+    request<MemberDto>(`/members/${id}/status?isActive=${isActive}`, { method: 'PATCH' }),
   payFine: (memberId: number, amount: number, method = 2) =>
     request(`/members/${memberId}/pay-fine`, {
       method: 'POST',
@@ -109,4 +120,24 @@ export const api = {
     }),
   register: (payload: { username: string; email: string; password: string; fullName: string }) =>
     request<AuthResponseDto>('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+
+  getReadingLists: (memberId?: number) =>
+    request<ReadingListDto[]>(memberId ? `/readinglists?memberId=${memberId}` : '/readinglists'),
+  createReadingList: (payload: { memberId: number; name: string; description?: string; isPublic?: boolean }) =>
+    request<ReadingListDto>('/readinglists', { method: 'POST', body: JSON.stringify(payload) }),
+  addBookToReadingList: (listId: number, bookId: number, personalNote?: string) =>
+    request<ReadingListDto>(`/readinglists/${listId}/books`, {
+      method: 'POST',
+      body: JSON.stringify({ bookId, personalNote }),
+    }),
+  removeBookFromReadingList: (listId: number, bookId: number) =>
+    request<ReadingListDto>(`/readinglists/${listId}/books/${bookId}`, { method: 'DELETE' }),
+  deleteReadingList: (listId: number) =>
+    request<void>(`/readinglists/${listId}`, { method: 'DELETE' }),
+
+  getNotifications: (memberId: number) => request<NotificationDto[]>(`/notifications/member/${memberId}`),
+  markAllNotificationsRead: (memberId: number) =>
+    request<{ count: number }>(`/notifications/member/${memberId}/read-all`, { method: 'POST' }),
+
+  getAuditLogs: (count = 20) => request<AuditLogDto[]>(`/auditlogs?count=${count}`),
 };

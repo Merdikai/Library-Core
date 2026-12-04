@@ -193,3 +193,44 @@ export interface AuthResponseDto {
   memberId?: number;
   expiresAt: string;
 }
+
+export interface ReadingListItemDto {
+  id: number;
+  bookId: number;
+  bookTitle: string;
+  authorName: string;
+  bookIsbn: string;
+  availableCopies: number;
+  personalNote?: string;
+}
+
+export interface ReadingListDto {
+  id: number;
+  memberId: number;
+  memberName: string;
+  name: string;
+  description?: string;
+  isPublic: boolean;
+  items: ReadingListItemDto[];
+  createdAt: string;
+}
+
+export interface NotificationDto {
+  id: number;
+  memberId: number;
+  title: string;
+  message: string;
+  type: number;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface AuditLogDto {
+  id: number;
+  entityName: string;
+  entityId: string;
+  action: string;
+  performedBy: string;
+  details?: string;
+  createdAt: string;
+}
