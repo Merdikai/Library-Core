@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light dark;
+  --in-oklab: ;
+  --in-oklch: ;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Architectural Obsidian (Dark) & Warm Alabaster (Light) Surfaces */
+  --bg-canvas: light-dark(#f4f5f7, #080a0f);
+  --bg-surface: light-dark(#ffffff, #0e1219);
+  --bg-elevated: light-dark(#f8fafc, #141923);
+  --bg-glass: light-dark(rgba(255, 255, 255, 0.82), rgba(14, 18, 25, 0.78));
+
+  --text-primary: light-dark(#0f172a, #f1f5f9);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --text-muted: light-dark(#64748b, #64748b);
+
+  --border-subtle: light-dark(rgba(15, 23, 42, 0.08), rgba(148, 163, 184, 0.12));
+  --border-strong: light-dark(rgba(15, 23, 42, 0.16), rgba(148, 163, 184, 0.24));
+
+  --accent-cyan: #06b6d4;
+  --accent-amber: #f59e0b;
+  --accent-emerald: #10b981;
+  --accent-rose: #f43f5e;
+  --accent-violet: #8b5cf6;
+
+  --shadow-soft:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 8px 24px -4px light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.45));
+  --shadow-glow:
+    0 0 0 1px color-mix(in oklab, var(--accent-cyan) 28%, transparent),
+    0 12px 32px -8px color-mix(in oklab, var(--accent-cyan) 22%, transparent);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
