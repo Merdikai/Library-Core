@@ -34,6 +34,15 @@ public sealed class NotificationRepository(LibraryDbContext context) : GenericRe
             .ToListAsync(cancellationToken);
 }
 
+public sealed class ReadingListRepository(LibraryDbContext context) : GenericRepository<ReadingList>(context)
+{
+    public override async Task<IReadOnlyList<ReadingList>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await DbSet.AsNoTracking().Include(r => r.Items).Where(r => !r.IsDeleted).OrderByDescending(r => r.CreatedAt).ToListAsync(cancellationToken);
+
+    public override async Task<ReadingList?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        await DbSet.Include(r => r.Items).FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+}
+
 public sealed class UnitOfWork(LibraryDbContext context) : IUnitOfWork
 {
     public IBookRepository Books { get; } = new BookRepository(context);
@@ -46,7 +55,7 @@ public sealed class UnitOfWork(LibraryDbContext context) : IUnitOfWork
     public IReviewRepository Reviews { get; } = new ReviewRepository(context);
     public INotificationRepository Notifications { get; } = new NotificationRepository(context);
     public IRepository<FinePayment> FinePayments { get; } = new GenericRepository<FinePayment>(context);
-    public IRepository<ReadingList> ReadingLists { get; } = new GenericRepository<ReadingList>(context);
+    public IRepository<ReadingList> ReadingLists { get; } = new ReadingListRepository(context);
     public IRepository<AuditLog> AuditLogs { get; } = new GenericRepository<AuditLog>(context);
     public IRepository<AppUser> Users { get; } = new GenericRepository<AppUser>(context);
 

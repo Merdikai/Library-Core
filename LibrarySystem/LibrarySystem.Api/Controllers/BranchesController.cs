@@ -21,4 +21,10 @@ public sealed class BranchesController(ISender sender, IMapper mapper) : Control
         var command = mapper.Map<CreateBranchCommand>(request);
         return Ok(await sender.Send(command, ct));
     }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] CreateBranchRequest request, CancellationToken ct) =>
+        Ok(await sender.Send(new UpdateBranchCommand(
+            id, request.Name, request.Address, request.City, request.Phone,
+            request.Email, request.OpeningHours, request.SeatingCapacity, true), ct));
 }

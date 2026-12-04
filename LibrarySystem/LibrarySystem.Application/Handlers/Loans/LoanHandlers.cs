@@ -78,6 +78,15 @@ public sealed class LoanHandlers(IUnitOfWork unitOfWork, IMapper mapper, IDateTi
             Type = NotificationType.DueSoon
         }, cancellationToken);
 
+        await unitOfWork.AuditLogs.AddAsync(new AuditLog
+        {
+            EntityName = nameof(Loan),
+            EntityId = $"{book.Id}:{member.Id}",
+            Action = "BORROW",
+            PerformedBy = member.FullName,
+            Details = $"Checked out '{book.Title}' (Due {loan.DueAt:yyyy-MM-dd})"
+        }, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var created = await unitOfWork.Loans.GetWithDetailsAsync(loan.Id, cancellationToken);
@@ -108,6 +117,15 @@ public sealed class LoanHandlers(IUnitOfWork unitOfWork, IMapper mapper, IDateTi
                 Type = NotificationType.FineAssessed
             }, cancellationToken);
         }
+
+        await unitOfWork.AuditLogs.AddAsync(new AuditLog
+        {
+            EntityName = nameof(Loan),
+            EntityId = loan.Id.ToString(),
+            Action = "RETURN",
+            PerformedBy = loan.Member.FullName,
+            Details = $"Returned '{loan.Book.Title}' (Late fee: ${lateFee:F2})"
+        }, cancellationToken);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return mapper.Map<LoanDto>(loan);

@@ -98,6 +98,27 @@ public static class DataSeeder
             new BookReview { BookId = books[3].Id, MemberId = members[2].Id, Rating = 5, Title = "Unforgettable literary depth", Comment = "A masterpiece of Ethiopian storytelling and social critique.", IsVerifiedBorrower = true, HelpfulCount = 21 }
         );
 
+        var readingList = new ReadingList
+        {
+            MemberId = members[0].Id,
+            Name = "Distributed Systems & Clean Architecture",
+            Description = "Core engineering curriculum for senior architects.",
+            IsPublic = true
+        };
+        readingList.Items.Add(new ReadingListItem { BookId = books[0].Id, SortOrder = 1, PersonalNote = "Read chapters 15-22 on Clean Boundaries" });
+        readingList.Items.Add(new ReadingListItem { BookId = books[1].Id, SortOrder = 2, PersonalNote = "Focus on consensus & Raft" });
+        await context.ReadingLists.AddAsync(readingList);
+
+        await context.Notifications.AddRangeAsync(
+            new Notification { MemberId = members[0].Id, Title = "Welcome to LibraryCore", Message = "Your Faculty tier gives you up to 12 concurrent loans.", Type = NotificationType.SystemAnnouncement },
+            new Notification { MemberId = members[1].Id, Title = "Overdue Reminder", Message = "Designing Data-Intensive Applications is 4 days past due.", Type = NotificationType.OverdueAlert }
+        );
+
+        await context.AuditLogs.AddRangeAsync(
+            new AuditLog { EntityName = "System", EntityId = "SEED", Action = "INITIALIZE", PerformedBy = "System", Details = "Seeded 3 branches, 8 books, 4 members, and active circulation" },
+            new AuditLog { EntityName = "Loan", EntityId = "1", Action = "BORROW", PerformedBy = members[0].FullName, Details = $"Checked out '{books[0].Title}'" }
+        );
+
         await context.SaveChangesAsync();
     }
 }

@@ -27,6 +27,12 @@ public sealed class AuthorsController(ISender sender, IMapper mapper) : Controll
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] CreateAuthorRequest request, CancellationToken ct) =>
+        Ok(await sender.Send(new UpdateAuthorCommand(
+            id, request.FirstName, request.LastName, request.Bio, request.Nationality,
+            request.BirthDate, request.PhotoUrl, request.Website), ct));
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
