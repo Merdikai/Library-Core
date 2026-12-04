@@ -10,7 +10,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
 {
     public async Task<TResponse> Handle(
         TRequest request,
-        RequestHandlerDelegate<TRequest, TResponse> next,
+        RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
         var requestName = typeof(TRequest).Name;
