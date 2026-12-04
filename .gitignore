@@ -29,3 +29,5 @@ appsettings.Production.json
 .DS_Store
 Thumbs.db
 *.tmp
+
+*.tsbuildinfo
