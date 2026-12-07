@@ -16,7 +16,10 @@ body {
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
-h1, h2, h3, h4 {
+h1,
+h2,
+h3,
+h4 {
   font-family: var(--font-display);
   letter-spacing: -0.025em;
   font-weight: 600;
@@ -456,7 +459,13 @@ tbody th {
 }
 
 @container (width < 600px) {
-  table, thead, tbody, tr, th, td {
+
+  table,
+  thead,
+  tbody,
+  tr,
+  th,
+  td {
     display: block;
     white-space: normal;
   }
@@ -542,4 +551,12 @@ dialog::backdrop {
   box-shadow: var(--shadow-md);
   font-size: 0.85rem;
   font-weight: 500;
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .toast {
+    display: none !important;
+  }
 }
