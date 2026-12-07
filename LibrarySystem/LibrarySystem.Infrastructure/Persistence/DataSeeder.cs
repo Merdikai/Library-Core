@@ -62,6 +62,25 @@ public static class DataSeeder
         await context.Books.AddRangeAsync(books);
         await context.SaveChangesAsync();
 
+        var copies = new List<BookCopy>();
+        foreach (var b in books)
+        {
+            for (int c = 1; c <= b.TotalCopies; c++)
+            {
+                copies.Add(new BookCopy
+                {
+                    BookId = b.Id,
+                    BranchId = b.BranchId,
+                    Barcode = $"LC-{b.Id:D4}-{c:D2}",
+                    Condition = c == 1 ? BookCondition.New : BookCondition.Good,
+                    IsAvailable = c <= b.AvailableCopies,
+                    ShelfCode = b.ShelfLocation
+                });
+            }
+        }
+        await context.BookCopies.AddRangeAsync(copies);
+        await context.SaveChangesAsync();
+
         var members = new List<Member>
         {
             new() { MemberCode = "LIB-2026-1001", FullName = "Abebe Bikila", Email = "abebe@librarycore.io", PhoneNumber = "+251-911-234567", Tier = MemberTier.Faculty, Status = MemberStatus.Active, MaxBooksAllowed = 12, PreferredBranchId = branches[0].Id, MembershipExpiresAt = DateTime.UtcNow.AddYears(2) },
