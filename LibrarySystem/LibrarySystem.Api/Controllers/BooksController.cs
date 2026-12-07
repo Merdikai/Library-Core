@@ -34,6 +34,13 @@ public sealed class BooksController(ISender sender, IMapper mapper) : Controller
     public async Task<IActionResult> GetFeatured([FromQuery] int count = 6, CancellationToken ct = default) =>
         Ok(await sender.Send(new GetFeaturedBooksQuery(count), ct));
 
+    [HttpGet("export/csv")]
+    public async Task<IActionResult> ExportCsv(CancellationToken ct)
+    {
+        var csv = await sender.Send(new ExportBooksCsvQuery(), ct);
+        return File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", $"librarycore-catalog-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
         Ok(await sender.Send(new GetBookByIdQuery(id), ct));
