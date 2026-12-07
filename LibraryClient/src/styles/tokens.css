@@ -9,36 +9,36 @@
     color-scheme: light;
   }
 
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  /* Restrained Zinc / Obsidian Architectural Palette */
-  --bg-canvas: light-dark(#f8fafc, #09090b);
-  --bg-surface: light-dark(#ffffff, #111113);
-  --bg-elevated: light-dark(#f1f5f9, #18181b);
-  --bg-hover: light-dark(#e2e8f0, #27272a);
+  /* Warm Archival Paper (Light) & Espresso Obsidian (Dark) */
+  --bg-canvas: light-dark(#f5f2eb, #0b0a09);
+  --bg-surface: light-dark(#ffffff, #141210);
+  --bg-elevated: light-dark(#ede8de, #1c1916);
+  --bg-pill: light-dark(rgba(255, 255, 255, 0.85), rgba(20, 18, 16, 0.85));
 
-  --text-primary: light-dark(#09090b, #fafafa);
-  --text-secondary: light-dark(#475569, #a1a1aa);
-  --text-muted: light-dark(#64748b, #71717a);
+  --text-primary: light-dark(#181512, #f5efe6);
+  --text-secondary: light-dark(#575049, #a89f93);
+  --text-muted: light-dark(#857b70, #787066);
 
-  --border-subtle: light-dark(rgba(15, 23, 42, 0.08), rgba(255, 255, 255, 0.08));
-  --border-strong: light-dark(rgba(15, 23, 42, 0.15), rgba(255, 255, 255, 0.16));
+  --border-hairline: light-dark(rgba(24, 21, 18, 0.1), rgba(245, 239, 230, 0.1));
+  --border-strong: light-dark(rgba(24, 21, 18, 0.2), rgba(245, 239, 230, 0.2));
 
-  /* Single disciplined primary accent + muted semantic indicators */
-  --accent-primary: #3b82f6;
+  /* Burnished Terracotta / Brass Editorial Accent */
+  --accent-primary: light-dark(#9a3412, #d97706);
   --accent-primary-ink: #ffffff;
-  --status-success: #10b981;
-  --status-warning: #f59e0b;
-  --status-danger: #ef4444;
+  --status-success: light-dark(#15803d, #34d399);
+  --status-warning: light-dark(#b45309, #fbbf24);
+  --status-danger: light-dark(#b91c1c, #f87171);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 8px 24px -6px light-dark(rgba(15, 23, 42, 0.08), rgba(0, 0, 0, 0.5));
+  --shadow-editorial: 0 1px 2px rgba(24, 21, 18, 0.04), 0 16px 40px -16px light-dark(rgba(24, 21, 18, 0.08), rgba(0, 0, 0, 0.6));
+  --shadow-book: 0 12px 24px -8px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.18);
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 }
 
 @supports (background: linear-gradient(in oklab, white, black)) {
