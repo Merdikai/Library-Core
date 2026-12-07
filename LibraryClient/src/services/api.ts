@@ -2,14 +2,17 @@ import type {
   AuditLogDto,
   AuthResponseDto,
   AuthorDto,
+  BookCopyDto,
   BookDto,
   BookReviewDto,
   BranchDto,
   CategoryDto,
   DashboardAnalyticsDto,
   LoanDto,
+  LoanEligibilityDto,
   MemberDto,
   NotificationDto,
+  OverdueScanResultDto,
   PagedResult,
   ReadingListDto,
   ReservationDto,
@@ -140,4 +143,16 @@ export const api = {
     request<{ count: number }>(`/notifications/member/${memberId}/read-all`, { method: 'POST' }),
 
   getAuditLogs: (count = 20) => request<AuditLogDto[]>(`/auditlogs?count=${count}`),
+
+  getBookCopies: (bookId: number) => request<BookCopyDto[]>(`/books/${bookId}/copies`),
+  addBookCopy: (bookId: number, payload: { condition?: number; shelfCode?: string }) =>
+    request<BookCopyDto>(`/books/${bookId}/copies`, {
+      method: 'POST',
+      body: JSON.stringify({ condition: payload.condition ?? 1, shelfCode: payload.shelfCode }),
+    }),
+  getMemberEligibility: (memberId: number) =>
+    request<LoanEligibilityDto>(`/members/${memberId}/eligibility`),
+  processOverdueLoans: () =>
+    request<OverdueScanResultDto>('/loans/process-overdue', { method: 'POST' }),
+  exportCatalogCsvUrl: () => `${API_BASE}/books/export/csv`,
 };
