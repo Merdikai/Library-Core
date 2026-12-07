@@ -28,6 +28,7 @@ public interface IUnitOfWork : IDisposable
     IBranchRepository Branches { get; }
     IReviewRepository Reviews { get; }
     INotificationRepository Notifications { get; }
+    IRepository<BookCopy> BookCopies { get; }
     IRepository<FinePayment> FinePayments { get; }
     IRepository<ReadingList> ReadingLists { get; }
     IRepository<AuditLog> AuditLogs { get; }
