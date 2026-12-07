@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { resolveBookCoverUrl } from '../../three/coverResolver';
 import {
   createBookSpineTexture,
   createFloorSlateTexture,
@@ -37,40 +43,45 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.1;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.22, 0.55, 0.85));
+    composer.addPass(new OutputPass());
+
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.8);
+    const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.85);
     dirLight.position.set(5, 8, 6);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.set(1024, 1024);
     scene.add(dirLight);
 
-    const fillLight = new THREE.PointLight(0x60a5fa, 3.2, 16);
+    const fillLight = new THREE.PointLight(0x60a5fa, 3.0, 16);
     fillLight.position.set(-4, 4, 4);
     scene.add(fillLight);
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 24),
-      new THREE.MeshStandardMaterial({ map: createFloorSlateTexture(), roughness: 0.78, metalness: 0.08 })
+      new THREE.MeshStandardMaterial({ map: createFloorSlateTexture(), roughness: 0.75, metalness: 0.08 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    const oakMat = new THREE.MeshStandardMaterial({
+    const oakMat = new THREE.MeshPhysicalMaterial({
       map: createWoodGrainTexture('#523724', '#2b1b10'),
-      roughness: 0.56,
-      metalness: 0.05,
+      roughness: 0.52,
+      metalness: 0.04,
+      clearcoat: 0.22,
     });
 
-    // Two grand oak shelf units
     const bayPositions = [-2.2, 2.2];
     for (const bx of bayPositions) {
       const back = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, 0.08), oakMat);
@@ -79,7 +90,7 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
       scene.add(back);
 
       for (const sx of [-1.85, 1.85]) {
-        const side = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3.6, 0.65), oakMat);
+        const side = new THREE.Mesh(new RoundedBoxGeometry(0.1, 3.6, 0.65, 2, 0.015), oakMat);
         side.position.set(bx + sx, 1.8, -0.9);
         side.castShadow = true;
         scene.add(side);
@@ -87,7 +98,7 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
 
       for (let row = 0; row < 4; row++) {
         const ry = 0.4 + row * 0.92;
-        const plank = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.06, 0.62), oakMat);
+        const plank = new THREE.Mesh(new RoundedBoxGeometry(3.75, 0.06, 0.62, 2, 0.01), oakMat);
         plank.position.set(bx, ry, -0.9);
         plank.castShadow = true;
         plank.receiveShadow = true;
@@ -95,7 +106,7 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
       }
     }
 
-    // Place live catalog books on the shelves
+    const loader = new THREE.TextureLoader();
     const interactiveMeshes: THREE.Mesh[] = [];
     const meshToBook = new Map<THREE.Mesh, BookDto>();
 
@@ -108,20 +119,20 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
       const xOffset = -1.45 + ((idx % 4) * 0.72) + slotInRow * 0.32;
 
       const color = COVER_COLORS[book.id % COVER_COLORS.length];
+      const coverTex = loader.load(resolveBookCoverUrl(book));
+      coverTex.colorSpace = THREE.SRGBColorSpace;
       const spineTex = createBookSpineTexture(book.title, book.authorName, color);
-      const bookMat = new THREE.MeshStandardMaterial({
-        map: spineTex,
-        roughness: 0.55,
-        metalness: 0.1,
-      });
+
+      const frontMat = new THREE.MeshPhysicalMaterial({ map: coverTex, roughness: 0.48, clearcoat: 0.3 });
+      const spineMat = new THREE.MeshPhysicalMaterial({ map: spineTex, roughness: 0.52, metalness: 0.1 });
       const sideMat = new THREE.MeshStandardMaterial({ color, roughness: 0.68 });
 
-      const bw = 0.22;
-      const bh = 0.64;
-      const bd = 0.44;
+      const bw = 0.24;
+      const bh = 0.66;
+      const bd = 0.46;
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(bw, bh, bd),
-        [sideMat, sideMat, sideMat, sideMat, bookMat, sideMat]
+        new RoundedBoxGeometry(bw, bh, bd, 2, 0.01),
+        [frontMat, sideMat, sideMat, sideMat, spineMat, sideMat]
       );
       mesh.position.set(bx + xOffset, ry + bh / 2, -0.82);
       mesh.castShadow = true;
@@ -129,7 +140,6 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
       mesh.userData = { baseZ: -0.82 };
       scene.add(mesh);
 
-      // Small availability LED indicator on shelf lip
       const led = new THREE.Mesh(
         new THREE.SphereGeometry(0.028, 12, 12),
         new THREE.MeshBasicMaterial({ color: book.availableCopies > 0 ? 0x10b981 : 0xef4444 })
@@ -184,11 +194,11 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
     const animate = () => {
       animId = requestAnimationFrame(animate);
       for (const m of interactiveMeshes) {
-        const targetZ = m === activeHover ? -0.64 : (m.userData.baseZ as number);
+        const targetZ = m === activeHover ? -0.62 : (m.userData.baseZ as number);
         m.position.z += (targetZ - m.position.z) * 0.14;
       }
       controls.update();
-      renderer.render(scene, camera);
+      composer.render();
     };
     animate();
 
@@ -199,6 +209,7 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      composer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
 
@@ -208,6 +219,7 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
       renderer.domElement.removeEventListener('click', onClick);
       window.removeEventListener('resize', onResize);
       controls.dispose();
+      composer.dispose();
       pmrem.dispose();
       renderer.dispose();
     };
@@ -215,8 +227,8 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
 
   return (
     <div className="panel" style={{ padding: 0, overflow: 'hidden', position: 'relative' }}>
-      <div ref={mountRef} style={{ width: '100%', height: 490 }} />
-      <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', pointerEvents: 'none' }}>
+      <div ref={mountRef} className="shelf-3d-canvas" />
+      <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', pointerEvents: 'none' }}>
         <span className="badge" style={{ backdropFilter: 'blur(8px)' }}>
           3D Shelf Explorer • Drag to Orbit • Click any spine to inspect
         </span>
