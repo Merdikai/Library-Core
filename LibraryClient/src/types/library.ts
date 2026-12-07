@@ -234,3 +234,31 @@ export interface AuditLogDto {
   details?: string;
   createdAt: string;
 }
+
+export interface BookCopyDto {
+  id: number;
+  bookId: number;
+  branchId?: number;
+  barcode: string;
+  condition: number;
+  isAvailable: boolean;
+  shelfCode?: string;
+  acquiredAt: string;
+}
+
+export interface LoanEligibilityDto {
+  memberId: number;
+  memberName: string;
+  eligible: boolean;
+  reason?: string;
+  activeLoansCount: number;
+  maxBooksAllowed: number;
+  outstandingFines: number;
+}
+
+export interface OverdueScanResultDto {
+  scannedCount: number;
+  newlyFlaggedCount: number;
+  totalAccruedFees: number;
+  processedAtUtc: string;
+}
