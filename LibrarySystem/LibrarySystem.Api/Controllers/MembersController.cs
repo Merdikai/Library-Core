@@ -28,6 +28,10 @@ public sealed class MembersController(ISender sender, IMapper mapper) : Controll
     public async Task<IActionResult> GetLoans(int id, CancellationToken ct) =>
         Ok(await sender.Send(new GetMemberLoansQuery(id), ct));
 
+    [HttpGet("{id:int}/eligibility")]
+    public async Task<IActionResult> GetEligibility(int id, CancellationToken ct) =>
+        Ok(await sender.Send(new GetMemberEligibilityQuery(id), ct));
+
     [HttpGet("{id:int}/notifications")]
     public async Task<IActionResult> GetNotifications(int id, CancellationToken ct) =>
         Ok(await sender.Send(new GetMemberNotificationsQuery(id), ct));
