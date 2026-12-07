@@ -14,12 +14,15 @@ import {
   ListChecks,
   LogIn,
   LogOut,
+  Menu,
   Plus,
   RefreshCw,
   Search,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
+import { resolveBookCoverUrl } from './three/coverResolver';
 import { AddBookModal } from './components/AddBookModal';
 import { AnalyticsCharts } from './components/AnalyticsCharts';
 import { AuthModal } from './components/AuthModal';
@@ -111,6 +114,14 @@ export function App() {
   const [newBranchAddress, setNewBranchAddress] = useState('');
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const mobileDrawerRef = useRef<HTMLDialogElement>(null);
+
+  const openMobileDrawer = () => mobileDrawerRef.current?.showModal();
+  const closeMobileDrawer = () => mobileDrawerRef.current?.close();
+  const navigateTo = (nextTab: Tab) => {
+    setTab(nextTab);
+    closeMobileDrawer();
+  };
 
   const [user, setUser] = useState<AuthResponseDto | null>(() => {
     try {
@@ -414,19 +425,24 @@ export function App() {
 
       <main className="main-area">
         <header className="topbar">
-          <div>
-            <h1 style={{ fontSize: '1.35rem' }}>
-              {tab === 'overview' && 'Executive Overview'}
-              {tab === 'catalog' && 'Knowledge Catalog'}
-              {tab === 'floor3d' && '3D Floor & Shelf Explorer'}
-              {tab === 'circulation' && 'Circulation & Holds'}
-              {tab === 'lists' && 'Curated Reading Lists'}
-              {tab === 'members' && 'Member Registry'}
-              {tab === 'branches' && 'Branches, Authors & Categories'}
-            </h1>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              Press <kbd className="mono">Ctrl+K</kbd> to search catalog • EF Core Migrations Active
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button type="button" className="btn mobile-menu-btn" onClick={openMobileDrawer} aria-label="Open navigation menu">
+              <Menu size={18} />
+            </button>
+            <div>
+              <h1 style={{ fontSize: 'clamp(1.1rem, 0.9rem + 1vw, 1.38rem)' }}>
+                {tab === 'overview' && 'Executive Overview'}
+                {tab === 'catalog' && 'Knowledge Catalog'}
+                {tab === 'floor3d' && '3D Floor & Shelf Explorer'}
+                {tab === 'circulation' && 'Circulation & Holds'}
+                {tab === 'lists' && 'Curated Reading Lists'}
+                {tab === 'members' && 'Member Registry'}
+                {tab === 'branches' && 'Branches, Authors & Categories'}
+              </h1>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                Press <kbd className="mono">Ctrl+K</kbd> to search catalog • EF Core Migrations Active
+              </span>
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', position: 'relative' }}>
@@ -607,13 +623,21 @@ export function App() {
                       {book.availableCopies}/{book.totalCopies} avail
                     </span>
                   </div>
-                  <div>
-                    <h3 style={{ fontSize: '1rem', marginBottom: '0.15rem' }}>{book.title}</h3>
-                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{book.authorName}</div>
+                  <div className="book-card-top">
+                    <img
+                      src={resolveBookCoverUrl(book)}
+                      alt={`${book.title} cover`}
+                      className="book-thumb"
+                      loading="lazy"
+                    />
+                    <div>
+                      <h3 style={{ fontSize: '0.98rem', marginBottom: '0.2rem' }}>{book.title}</h3>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>{book.authorName}</div>
+                      <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                        {(book.description || '').slice(0, 88)}{(book.description || '').length > 88 ? '…' : ''}
+                      </p>
+                    </div>
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5, flex: 1 }}>
-                    {(book.description || '').slice(0, 105)}{(book.description || '').length > 105 ? '…' : ''}
-                  </p>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.45rem', borderTop: '1px solid var(--border-subtle)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     <span className="mono">{book.isbn}</span>
                     <span className="tabular">★ {book.averageRating.toFixed(1)} • {book.shelfLocation || 'Main'}</span>
@@ -1005,6 +1029,60 @@ export function App() {
       />
 
       <MemberCardModal member={cardMember} onClose={() => setCardMember(null)} />
+
+      <dialog ref={mobileDrawerRef} className="mobile-drawer" closedby="any" aria-label="Mobile Navigation">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="brand" style={{ padding: 0 }}>
+            <img src="/assets/library-emblem.jpg" alt="LibraryCore emblem" className="brand-emblem" />
+            <div>
+              <div className="brand-title">LibraryCore</div>
+              <div className="brand-sub">Clean Arch OS</div>
+            </div>
+          </div>
+          <button type="button" className="btn" onClick={closeMobileDrawer} aria-label="Close menu" autoFocus>
+            <X size={16} />
+          </button>
+        </div>
+
+        <nav className="nav-list" aria-label="Mobile Navigation Links">
+          <button type="button" className={`nav-btn ${tab === 'overview' ? 'active' : ''}`} onClick={() => navigateTo('overview')}>
+            <LayoutDashboard size={16} /> Overview
+          </button>
+          <button type="button" className={`nav-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => navigateTo('catalog')}>
+            <BookOpen size={16} /> Catalog
+          </button>
+          <button type="button" className={`nav-btn ${tab === 'floor3d' ? 'active' : ''}`} onClick={() => navigateTo('floor3d')}>
+            <Box size={16} /> 3D Floor & Shelves
+          </button>
+          <button type="button" className={`nav-btn ${tab === 'circulation' ? 'active' : ''}`} onClick={() => navigateTo('circulation')}>
+            <BookMarked size={16} /> Circulation Desk
+          </button>
+          <button type="button" className={`nav-btn ${tab === 'lists' ? 'active' : ''}`} onClick={() => navigateTo('lists')}>
+            <ListChecks size={16} /> Reading Lists
+          </button>
+          <button type="button" className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => navigateTo('members')}>
+            <Users size={16} /> Members & Fines
+          </button>
+          <button type="button" className={`nav-btn ${tab === 'branches' ? 'active' : ''}`} onClick={() => navigateTo('branches')}>
+            <Building2 size={16} /> Branches & Authors
+          </button>
+        </nav>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+          <ThemeToggle />
+          {user ? (
+            <button type="button" className="btn" onClick={() => { logout(); closeMobileDrawer(); }}>
+              <LogOut size={15} />
+              <span>{user.username}</span>
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={() => { closeMobileDrawer(); setShowAuth(true); }}>
+              <LogIn size={15} />
+              <span>Sign In</span>
+            </button>
+          )}
+        </div>
+      </dialog>
 
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
