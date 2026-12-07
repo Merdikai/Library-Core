@@ -54,6 +54,7 @@ public sealed class UnitOfWork(LibraryDbContext context) : IUnitOfWork
     public IBranchRepository Branches { get; } = new BranchRepository(context);
     public IReviewRepository Reviews { get; } = new ReviewRepository(context);
     public INotificationRepository Notifications { get; } = new NotificationRepository(context);
+    public IRepository<BookCopy> BookCopies { get; } = new GenericRepository<BookCopy>(context);
     public IRepository<FinePayment> FinePayments { get; } = new GenericRepository<FinePayment>(context);
     public IRepository<ReadingList> ReadingLists { get; } = new ReadingListRepository(context);
     public IRepository<AuditLog> AuditLogs { get; } = new GenericRepository<AuditLog>(context);
