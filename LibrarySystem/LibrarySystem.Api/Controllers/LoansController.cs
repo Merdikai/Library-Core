@@ -45,4 +45,8 @@ public sealed class LoansController(ISender sender, IMapper mapper) : Controller
     [HttpPost("{id:int}/renew")]
     public async Task<IActionResult> Renew(int id, [FromBody] RenewLoanRequest? request, CancellationToken ct) =>
         Ok(await sender.Send(new RenewLoanCommand(id, request?.AdditionalDays ?? 7), ct));
+
+    [HttpPost("process-overdue")]
+    public async Task<IActionResult> ProcessOverdue(CancellationToken ct) =>
+        Ok(await sender.Send(new ProcessOverdueLoansCommand(), ct));
 }
