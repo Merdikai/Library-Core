@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Bell,
   BookMarked,
   BookOpen,
   Building2,
+  Box,
   CreditCard,
+  Download,
+  IdCard,
   LayoutDashboard,
   ListChecks,
   LogIn,
@@ -20,7 +24,10 @@ import { AddBookModal } from './components/AddBookModal';
 import { AnalyticsCharts } from './components/AnalyticsCharts';
 import { AuthModal } from './components/AuthModal';
 import { BookDetailModal } from './components/BookDetailModal';
+import { MemberCardModal } from './components/MemberCardModal';
 import { ThemeToggle } from './components/ThemeToggle';
+import { LibraryAtrium3D } from './components/three/LibraryAtrium3D';
+import { ShelfNavigator3D } from './components/three/ShelfNavigator3D';
 import { api } from './services/api';
 import type {
   AuditLogDto,
@@ -37,7 +44,7 @@ import type {
   ReservationDto,
 } from './types/library';
 
-type Tab = 'overview' | 'catalog' | 'circulation' | 'lists' | 'members' | 'branches';
+type Tab = 'overview' | 'catalog' | 'floor3d' | 'circulation' | 'lists' | 'members' | 'branches';
 
 const TIER_LABELS: Record<number, string> = {
   1: 'Standard',
@@ -74,6 +81,7 @@ export function App() {
   const [availableOnly, setAvailableOnly] = useState(false);
 
   const [selectedBook, setSelectedBook] = useState<BookDto | null>(null);
+  const [cardMember, setCardMember] = useState<MemberDto | null>(null);
   const [showAddBook, setShowAddBook] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -197,6 +205,16 @@ export function App() {
       loadAll();
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Renewal failed');
+    }
+  };
+
+  const handleScanOverdue = async () => {
+    try {
+      const res = await api.processOverdueLoans();
+      notify(`Scanned ${res.scannedCount} overdue loans (${res.newlyFlaggedCount} newly flagged, $${res.totalAccruedFees.toFixed(2)} accrued).`);
+      loadAll();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Overdue scan failed');
     }
   };
 
@@ -361,6 +379,9 @@ export function App() {
           <button type="button" className={`nav-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
             <BookOpen size={16} /> Catalog
           </button>
+          <button type="button" className={`nav-btn ${tab === 'floor3d' ? 'active' : ''}`} onClick={() => setTab('floor3d')}>
+            <Box size={16} /> 3D Floor & Shelves
+          </button>
           <button type="button" className={`nav-btn ${tab === 'circulation' ? 'active' : ''}`} onClick={() => setTab('circulation')}>
             <BookMarked size={16} /> Circulation Desk
           </button>
@@ -397,6 +418,7 @@ export function App() {
             <h1 style={{ fontSize: '1.35rem' }}>
               {tab === 'overview' && 'Executive Overview'}
               {tab === 'catalog' && 'Knowledge Catalog'}
+              {tab === 'floor3d' && '3D Floor & Shelf Explorer'}
               {tab === 'circulation' && 'Circulation & Holds'}
               {tab === 'lists' && 'Curated Reading Lists'}
               {tab === 'members' && 'Member Registry'}
@@ -461,11 +483,12 @@ export function App() {
                 </p>
                 <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <button type="button" className="btn btn-primary" onClick={() => setTab('catalog')}>Explore Catalog</button>
+                  <button type="button" className="btn" onClick={() => setTab('floor3d')}>3D Floor Explorer</button>
                   <button type="button" className="btn" onClick={() => setTab('circulation')}>Circulation Desk</button>
                 </div>
               </div>
               <div className="hero-media">
-                <img src="/assets/library-hero.jpg" alt="Architectural library atrium" />
+                <LibraryAtrium3D />
               </div>
             </section>
 
@@ -570,6 +593,9 @@ export function App() {
                 <input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} />
                 Available Only
               </label>
+              <a href={api.exportCatalogCsvUrl()} download className="btn" style={{ textDecoration: 'none' }}>
+                <Download size={14} /> Export CSV
+              </a>
             </section>
 
             <section className="book-grid">
@@ -598,11 +624,18 @@ export function App() {
           </>
         )}
 
+        {tab === 'floor3d' && (
+          <ShelfNavigator3D books={books} onSelectBook={setSelectedBook} />
+        )}
+
         {tab === 'circulation' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
                 <h2 style={{ fontSize: '1.02rem' }}>Quick Checkout</h2>
+                <button type="button" className="btn" onClick={handleScanOverdue}>
+                  <AlertTriangle size={14} /> Scan &amp; Flag Overdue
+                </button>
               </div>
               <form onSubmit={handleQuickCheckout} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
                 <div className="field" style={{ flex: '1 1 220px' }}>
@@ -845,6 +878,9 @@ export function App() {
                           ${m.outstandingFines.toFixed(2)}
                         </td>
                         <td style={{ display: 'flex', gap: '0.4rem' }}>
+                          <button type="button" className="btn" onClick={() => setCardMember(m)} title="Digital Library Card">
+                            <IdCard size={14} /> Card
+                          </button>
                           <button type="button" className="btn" onClick={() => handleToggleMember(m)}>
                             {m.isActive ? 'Suspend' : 'Activate'}
                           </button>
@@ -967,6 +1003,8 @@ export function App() {
           notify(`Welcome, ${auth.fullName}!`);
         }}
       />
+
+      <MemberCardModal member={cardMember} onClose={() => setCardMember(null)} />
 
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
