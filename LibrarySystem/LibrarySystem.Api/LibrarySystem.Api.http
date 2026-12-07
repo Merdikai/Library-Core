@@ -1,6 +1,23 @@
-@LibrarySystem.Api_HostAddress = http://localhost:5213
+@baseUrl = http://localhost:5000/api
 
-GET {{LibrarySystem.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Health Check
+GET {{baseUrl}}/health
 
+### Books Catalog & CSV Export
+GET {{baseUrl}}/books?page=1&pageSize=12
 ###
+GET {{baseUrl}}/books/export/csv
+
+### Physical Barcoded Copies
+GET {{baseUrl}}/books/1/copies
+
+### Member Eligibility
+GET {{baseUrl}}/members/1/eligibility
+
+### Overdue Loan Scanner
+POST {{baseUrl}}/loans/process-overdue
+
+### Reading Lists & Audit Logs
+GET {{baseUrl}}/readinglists
+###
+GET {{baseUrl}}/auditlogs?count=20
