@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Barcode, BookOpen, BookmarkPlus, MapPin, Minus, Plus, Star, Trash2, X } from 'lucide-react';
+import { Barcode, BookOpen, BookmarkPlus, LogIn, MapPin, Minus, Plus, Star, Trash2, X } from 'lucide-react';
 import { api } from '../services/api';
 import type { BookCopyDto, BookDto, BookReviewDto, LoanEligibilityDto, MemberDto, ReadingListDto } from '../types/library';
 import { BookInspector3D } from './three/BookInspector3D';
 
+export type RoleView = 'guest' | 'reader' | 'staff';
+
 interface Props {
   book: BookDto | null;
+  roleView: RoleView;
+  currentMemberId?: number;
   members: MemberDto[];
   readingLists: ReadingListDto[];
+  onRequireAuth: () => void;
   onClose: () => void;
   onActionSuccess: (msg: string) => void;
 }
@@ -20,12 +25,21 @@ const CONDITION_LABELS: Record<number, string> = {
   5: 'Retired',
 };
 
-export function BookDetailModal({ book, members, readingLists, onClose, onActionSuccess }: Props) {
+export function BookDetailModal({
+  book,
+  roleView,
+  currentMemberId,
+  members,
+  readingLists,
+  onRequireAuth,
+  onClose,
+  onActionSuccess,
+}: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [reviews, setReviews] = useState<BookReviewDto[]>([]);
   const [copies, setCopies] = useState<BookCopyDto[]>([]);
   const [eligibility, setEligibility] = useState<LoanEligibilityDto | null>(null);
-  const [selectedMemberId, setSelectedMemberId] = useState<number>(members[0]?.id ?? 1);
+  const [selectedMemberId, setSelectedMemberId] = useState<number>(currentMemberId ?? members[0]?.id ?? 0);
   const [selectedListId, setSelectedListId] = useState<number>(readingLists[0]?.id ?? 0);
   const [rating, setRating] = useState(5);
   const [reviewTitle, setReviewTitle] = useState('');
@@ -39,24 +53,40 @@ export function BookDetailModal({ book, members, readingLists, onClose, onAction
     if (book) {
       if (!dialog.open) dialog.showModal();
       api.getBookReviews(book.id).then(setReviews).catch(() => setReviews([]));
-      api.getBookCopies(book.id).then(setCopies).catch(() => setCopies([]));
-      if (members.length > 0) setSelectedMemberId(members[0].id);
+
+      if (roleView === 'staff') {
+        api.getBookCopies(book.id).then(setCopies).catch(() => setCopies([]));
+        if (members.length > 0 && !selectedMemberId) setSelectedMemberId(members[0].id);
+      } else {
+        setCopies([]);
+      }
+
+      if (roleView === 'reader' && currentMemberId) {
+        setSelectedMemberId(currentMemberId);
+      }
       if (readingLists.length > 0) setSelectedListId(readingLists[0].id);
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [book, members, readingLists]);
+  }, [book, roleView, currentMemberId, members, readingLists, selectedMemberId]);
 
   useEffect(() => {
-    if (!book || !selectedMemberId) return;
-    api.getMemberEligibility(selectedMemberId).then(setEligibility).catch(() => setEligibility(null));
-  }, [book, selectedMemberId]);
+    if (!book || roleView === 'guest') {
+      setEligibility(null);
+      return;
+    }
+    if (roleView === 'reader') {
+      api.getMyEligibility().then(setEligibility).catch(() => setEligibility(null));
+    } else if (selectedMemberId) {
+      api.getMemberEligibility(selectedMemberId).then(setEligibility).catch(() => setEligibility(null));
+    }
+  }, [book, roleView, selectedMemberId]);
 
   const handleBorrow = async () => {
     if (!book) return;
     setBusy(true);
     try {
-      await api.borrowBook({ memberId: selectedMemberId, bookId: book.id, branchId: book.branchId });
+      await api.borrowBook({ memberId: selectedMemberId || currentMemberId || 0, bookId: book.id, branchId: book.branchId });
       onActionSuccess(`Checked out "${book.title}".`);
       onClose();
     } catch (e) {
@@ -70,7 +100,7 @@ export function BookDetailModal({ book, members, readingLists, onClose, onAction
     if (!book) return;
     setBusy(true);
     try {
-      await api.createReservation({ bookId: book.id, memberId: selectedMemberId, branchId: book.branchId });
+      await api.createReservation({ bookId: book.id, memberId: selectedMemberId || currentMemberId || 0, branchId: book.branchId });
       onActionSuccess(`Reservation placed for "${book.title}".`);
       onClose();
     } catch (e) {
@@ -141,7 +171,7 @@ export function BookDetailModal({ book, members, readingLists, onClose, onAction
     setBusy(true);
     try {
       const created = await api.addBookReview(book.id, {
-        memberId: selectedMemberId,
+        memberId: selectedMemberId || currentMemberId || 0,
         rating,
         title: reviewTitle,
         comment: reviewComment,
@@ -197,94 +227,115 @@ export function BookDetailModal({ book, members, readingLists, onClose, onAction
             </span>
           </div>
 
-          <div className="panel" style={{ padding: '0.9rem', background: 'var(--bg-elevated)', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-            <div className="field">
-              <label htmlFor="borrow-member-select">Member Account</label>
-              <select
-                id="borrow-member-select"
-                className="select"
-                value={selectedMemberId}
-                onChange={(e) => setSelectedMemberId(Number(e.target.value))}
-              >
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName} ({m.memberCode}) — {m.activeLoanCount}/{m.maxBooksAllowed} loans
-                  </option>
-                ))}
-              </select>
+          {roleView === 'guest' ? (
+            <div className="panel" style={{ padding: '0.9rem', background: 'var(--bg-elevated)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Sign in with your reader account to borrow, reserve, or review this volume.
+              </span>
+              <button type="button" className="btn btn-primary" onClick={() => { onClose(); onRequireAuth(); }}>
+                <LogIn size={14} /> Sign In / Sign Up
+              </button>
             </div>
+          ) : (
+            <div className="panel" style={{ padding: '0.9rem', background: 'var(--bg-elevated)', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+              {roleView === 'staff' && (
+                <div className="field">
+                  <label htmlFor="borrow-member-select">Member Account</label>
+                  <select
+                    id="borrow-member-select"
+                    className="select"
+                    value={selectedMemberId}
+                    onChange={(e) => setSelectedMemberId(Number(e.target.value))}
+                  >
+                    {members.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.fullName} ({m.memberCode}) — {m.activeLoanCount}/{m.maxBooksAllowed} loans
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-            {eligibility && (
-              <div style={{ fontSize: '0.78rem', color: eligibility.eligible ? 'var(--status-success)' : 'var(--status-danger)' }}>
-                {eligibility.eligible
-                  ? `✓ Eligible to borrow (${eligibility.activeLoansCount}/${eligibility.maxBooksAllowed} active loans)`
-                  : `✕ Ineligible: ${eligibility.reason}`}
+              {eligibility && (
+                <div style={{ fontSize: '0.78rem', color: eligibility.eligible ? 'var(--status-success)' : 'var(--status-danger)' }}>
+                  {eligibility.eligible
+                    ? `✓ Eligible to borrow (${eligibility.activeLoansCount}/${eligibility.maxBooksAllowed} active loans)`
+                    : `✕ Ineligible: ${eligibility.reason}`}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || book.availableCopies <= 0 || (eligibility !== null && !eligibility.eligible)}
+                  onClick={handleBorrow}
+                >
+                  Check Out
+                </button>
+                <button type="button" className="btn" disabled={busy} onClick={handleReserve}>
+                  Reserve Hold
+                </button>
+                {roleView === 'staff' && (
+                  <>
+                    <button type="button" className="btn" disabled={busy} onClick={() => handleAdjustInventory(1)} title="Add 1 copy">
+                      <Plus size={14} /> Copy
+                    </button>
+                    <button type="button" className="btn" disabled={busy || book.totalCopies <= 1} onClick={() => handleAdjustInventory(-1)} title="Remove 1 copy">
+                      <Minus size={14} /> Copy
+                    </button>
+                    <button type="button" className="btn btn-danger" disabled={busy} onClick={handleDelete} style={{ marginInlineStart: 'auto' }} title="Archive volume">
+                      <Trash2 size={14} />
+                    </button>
+                  </>
+                )}
               </div>
-            )}
 
-            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || book.availableCopies <= 0 || (eligibility !== null && !eligibility.eligible)}
-                onClick={handleBorrow}
-              >
-                Check Out
-              </button>
-              <button type="button" className="btn" disabled={busy} onClick={handleReserve}>
-                Reserve Hold
-              </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => handleAdjustInventory(1)} title="Add 1 copy">
-                <Plus size={14} /> Copy
-              </button>
-              <button type="button" className="btn" disabled={busy || book.totalCopies <= 1} onClick={() => handleAdjustInventory(-1)} title="Remove 1 copy">
-                <Minus size={14} /> Copy
-              </button>
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={handleDelete} style={{ marginInlineStart: 'auto' }} title="Archive volume">
-                <Trash2 size={14} />
-              </button>
+              {readingLists.length > 0 && (
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', paddingTop: '0.5rem', borderTop: '1px solid var(--border-subtle)' }}>
+                  <select className="select" value={selectedListId} onChange={(e) => setSelectedListId(Number(e.target.value))}>
+                    {readingLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                  <button type="button" className="btn" disabled={busy} onClick={handleAddToList} style={{ whiteSpace: 'nowrap' }}>
+                    <BookmarkPlus size={14} /> Save to List
+                  </button>
+                </div>
+              )}
             </div>
+          )}
 
-            {readingLists.length > 0 && (
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', paddingTop: '0.5rem', borderTop: '1px solid var(--border-subtle)' }}>
-                <select className="select" value={selectedListId} onChange={(e) => setSelectedListId(Number(e.target.value))}>
-                  {readingLists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                </select>
-                <button type="button" className="btn" disabled={busy} onClick={handleAddToList} style={{ whiteSpace: 'nowrap' }}>
-                  <BookmarkPlus size={14} /> Save to List
+          {roleView === 'staff' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+                <h3 style={{ fontSize: '0.92rem' }}>Physical Barcoded Copies ({copies.length})</h3>
+                <button type="button" className="btn" style={{ padding: '0.28rem 0.6rem', fontSize: '0.75rem' }} disabled={busy} onClick={handleAddBarcodedCopy}>
+                  <Barcode size={13} /> Register Copy
                 </button>
               </div>
-            )}
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
-              <h3 style={{ fontSize: '0.92rem' }}>Physical Barcoded Copies ({copies.length})</h3>
-              <button type="button" className="btn" style={{ padding: '0.28rem 0.6rem', fontSize: '0.75rem' }} disabled={busy} onClick={handleAddBarcodedCopy}>
-                <Barcode size={13} /> Register Copy
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {copies.map((c) => (
+                  <span key={c.id} className={`badge mono ${c.isAvailable ? 'available' : 'unavailable'}`}>
+                    {c.barcode} • {CONDITION_LABELS[c.condition] || 'Good'}
+                  </span>
+                ))}
+              </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-              {copies.map((c) => (
-                <span key={c.id} className={`badge mono ${c.isAvailable ? 'available' : 'unavailable'}`}>
-                  {c.barcode} • {CONDITION_LABELS[c.condition] || 'Good'}
-                </span>
-              ))}
-            </div>
-          </div>
+          )}
 
           <div>
             <h3 style={{ fontSize: '0.92rem', marginBottom: '0.55rem' }}>Reader Reviews ({reviews.length})</h3>
-            <form onSubmit={handleReviewSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.8rem' }}>
-              <div className="form-grid">
-                <input className="input" placeholder="Headline" value={reviewTitle} onChange={(e) => setReviewTitle(e.target.value)} />
-                <select className="select" value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-                  {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r} Stars</option>)}
-                </select>
-              </div>
-              <textarea className="textarea" rows={2} placeholder="Write a concise review..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
-              <button type="submit" className="btn" disabled={busy} style={{ alignSelf: 'flex-start' }}>Publish Review</button>
-            </form>
+            {roleView !== 'guest' && (
+              <form onSubmit={handleReviewSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.8rem' }}>
+                <div className="form-grid">
+                  <input className="input" placeholder="Headline" value={reviewTitle} onChange={(e) => setReviewTitle(e.target.value)} />
+                  <select className="select" value={rating} onChange={(e) => setRating(Number(e.target.value))}>
+                    {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r} Stars</option>)}
+                  </select>
+                </div>
+                <textarea className="textarea" rows={2} placeholder="Write a concise review..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+                <button type="submit" className="btn" disabled={busy} style={{ alignSelf: 'flex-start' }}>Publish Review</button>
+              </form>
+            )}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {reviews.map((rev) => (

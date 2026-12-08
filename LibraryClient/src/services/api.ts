@@ -86,6 +86,8 @@ export const api = {
 
   getMembers: (search = '', page = 1) =>
     request<PagedResult<MemberDto>>(`/members?search=${encodeURIComponent(search)}&page=${page}&pageSize=20`),
+  getMyProfile: () => request<MemberDto>('/members/me'),
+  getMyEligibility: () => request<LoanEligibilityDto>('/members/me/eligibility'),
   createMember: (payload: { fullName: string; email: string; phoneNumber?: string; tier: number; preferredBranchId?: number }) =>
     request<MemberDto>('/members', { method: 'POST', body: JSON.stringify(payload) }),
   toggleMemberStatus: (id: number, isActive: boolean) =>
@@ -101,6 +103,7 @@ export const api = {
     if (status) qs.set('status', String(status));
     return request<PagedResult<LoanDto>>(`/loans?${qs.toString()}`);
   },
+  getMyLoans: (page = 1) => request<PagedResult<LoanDto>>(`/loans/my?page=${page}&pageSize=25`),
   borrowBook: (payload: { memberId: number; bookId: number; branchId?: number; loanDays?: number }) =>
     request<LoanDto>('/loans/borrow', { method: 'POST', body: JSON.stringify(payload) }),
   returnBook: (loanId: number) =>
@@ -109,6 +112,7 @@ export const api = {
     request<LoanDto>(`/loans/${loanId}/renew`, { method: 'POST', body: JSON.stringify({ additionalDays: 7 }) }),
 
   getReservations: () => request<ReservationDto[]>('/reservations'),
+  getMyReservations: () => request<ReservationDto[]>('/reservations/my'),
   createReservation: (payload: { bookId: number; memberId: number; branchId?: number }) =>
     request<ReservationDto>('/reservations', { method: 'POST', body: JSON.stringify(payload) }),
   fulfillReservation: (id: number) =>
@@ -139,8 +143,11 @@ export const api = {
     request<void>(`/readinglists/${listId}`, { method: 'DELETE' }),
 
   getNotifications: (memberId: number) => request<NotificationDto[]>(`/notifications/member/${memberId}`),
+  getMyNotifications: () => request<NotificationDto[]>('/notifications/my'),
   markAllNotificationsRead: (memberId: number) =>
     request<{ count: number }>(`/notifications/member/${memberId}/read-all`, { method: 'POST' }),
+  markMyNotificationsRead: () =>
+    request<{ count: number }>('/notifications/my/read-all', { method: 'POST' }),
 
   getAuditLogs: (count = 20) => request<AuditLogDto[]>(`/auditlogs?count=${count}`),
 

@@ -23,7 +23,7 @@ import {
 import { AddBookModal } from './components/AddBookModal';
 import { AnalyticsCharts } from './components/AnalyticsCharts';
 import { AuthModal } from './components/AuthModal';
-import { BookDetailModal } from './components/BookDetailModal';
+import { BookDetailModal, type RoleView } from './components/BookDetailModal';
 import { MemberCardModal } from './components/MemberCardModal';
 import { ThemeToggle } from './components/ThemeToggle';
 import { LibraryAtrium3D } from './components/three/LibraryAtrium3D';
@@ -70,6 +70,7 @@ export function App() {
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [branches, setBranches] = useState<BranchDto[]>([]);
   const [members, setMembers] = useState<MemberDto[]>([]);
+  const [myProfile, setMyProfile] = useState<MemberDto | null>(null);
   const [loans, setLoans] = useState<LoanDto[]>([]);
   const [reservations, setReservations] = useState<ReservationDto[]>([]);
   const [readingLists, setReadingLists] = useState<ReadingListDto[]>([]);
@@ -128,6 +129,8 @@ export function App() {
     }
   });
 
+  const roleView: RoleView = user?.role === 2 || user?.role === 3 ? 'staff' : user ? 'reader' : 'guest';
+
   const notify = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3600);
@@ -135,42 +138,79 @@ export function App() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [an, bk, au, ca, br, mb, ln, rs, rl, al] = await Promise.all([
-        api.getAnalytics(),
+      // Public catalog data (always allowed)
+      const [bk, au, ca, br] = await Promise.all([
         api.getBooks({ search, categoryId: selectedCategory || undefined, availableOnly: availableOnly || undefined, sortBy, pageSize: 36 }),
         api.getAuthors(),
         api.getCategories(),
         api.getBranches(),
-        api.getMembers(),
-        api.getLoans(),
-        api.getReservations(),
-        api.getReadingLists(),
-        api.getAuditLogs(12),
       ]);
-      setAnalytics(an);
       setBooks(bk.items);
       setAuthors(au);
       setCategories(ca);
       setBranches(br);
-      setMembers(mb.items);
-      setLoans(ln.items);
-      setReservations(rs);
-      setReadingLists(rl);
-      setAuditLogs(al);
       setApiOnline(true);
 
-      if (mb.items.length > 0) {
-        const activeMemberId = user?.memberId ?? mb.items[0].id;
-        api.getNotifications(activeMemberId).then(setNotifications).catch(() => setNotifications([]));
+      if (roleView === 'staff') {
+        const [an, mb, ln, rs, rl, al] = await Promise.all([
+          api.getAnalytics(),
+          api.getMembers(),
+          api.getLoans(),
+          api.getReservations(),
+          api.getReadingLists(),
+          api.getAuditLogs(12),
+        ]);
+        setAnalytics(an);
+        setMembers(mb.items);
+        setLoans(ln.items);
+        setReservations(rs);
+        setReadingLists(rl);
+        setAuditLogs(al);
+        setMyProfile(null);
+        setNotifications([]);
+      } else if (roleView === 'reader') {
+        const [profile, myLoans, myRes, rl, notif] = await Promise.all([
+          api.getMyProfile().catch(() => null),
+          api.getMyLoans().catch(() => ({ items: [] as LoanDto[] })),
+          api.getMyReservations().catch(() => [] as ReservationDto[]),
+          api.getReadingLists().catch(() => [] as ReadingListDto[]),
+          api.getMyNotifications().catch(() => [] as NotificationDto[]),
+        ]);
+        setMyProfile(profile);
+        setLoans(myLoans.items);
+        setReservations(myRes);
+        setReadingLists(rl);
+        setNotifications(notif);
+        setAnalytics(null);
+        setMembers([]);
+        setAuditLogs([]);
+      } else {
+        setAnalytics(null);
+        setMembers([]);
+        setLoans([]);
+        setReservations([]);
+        setReadingLists([]);
+        setNotifications([]);
+        setAuditLogs([]);
+        setMyProfile(null);
       }
     } catch {
       setApiOnline(false);
     }
-  }, [search, selectedCategory, availableOnly, sortBy, user]);
+  }, [search, selectedCategory, availableOnly, sortBy, roleView]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  // Reset tab if user logs out or switches to a role that cannot access current tab
+  useEffect(() => {
+    if (roleView === 'guest' && (tab === 'circulation' || tab === 'lists' || tab === 'members')) {
+      setTab('overview');
+    } else if (roleView === 'reader' && tab === 'members') {
+      setTab('overview');
+    }
+  }, [roleView, tab]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -289,7 +329,8 @@ export function App() {
     e.preventDefault();
     if (!newListName.trim()) return;
     try {
-      await api.createReadingList({ memberId: newListMemberId, name: newListName, description: newListDesc });
+      const targetMemberId = roleView === 'staff' ? newListMemberId : (user?.memberId ?? 0);
+      await api.createReadingList({ memberId: targetMemberId, name: newListName, description: newListDesc });
       setNewListName('');
       setNewListDesc('');
       notify('Reading list created.');
@@ -353,9 +394,7 @@ export function App() {
   };
 
   const handleMarkAllRead = async () => {
-    const memberId = user?.memberId ?? members[0]?.id;
-    if (!memberId) return;
-    await api.markAllNotificationsRead(memberId);
+    await api.markMyNotificationsRead();
     setNotifications([]);
     setShowNotifications(false);
     notify('Notifications cleared.');
@@ -365,6 +404,7 @@ export function App() {
     localStorage.removeItem('librarycore_token');
     localStorage.removeItem('librarycore_user');
     setUser(null);
+    setTab('overview');
     notify('Signed out.');
   };
 
@@ -372,9 +412,13 @@ export function App() {
     { id: 'overview', label: 'The Atrium', icon: <LayoutDashboard size={14} /> },
     { id: 'catalog', label: 'Catalog', icon: <BookOpen size={14} /> },
     { id: 'floor3d', label: '3D Room', icon: <Box size={14} /> },
-    { id: 'circulation', label: 'Circulation', icon: <BookMarked size={14} /> },
-    { id: 'lists', label: 'Lists', icon: <ListChecks size={14} /> },
-    { id: 'members', label: 'Members', icon: <Users size={14} /> },
+    ...(roleView !== 'guest'
+      ? [
+          { id: 'circulation' as Tab, label: roleView === 'staff' ? 'Circulation' : 'My Loans', icon: <BookMarked size={14} /> },
+          { id: 'lists' as Tab, label: roleView === 'staff' ? 'Lists' : 'My Lists', icon: <ListChecks size={14} /> },
+        ]
+      : []),
+    ...(roleView === 'staff' ? [{ id: 'members' as Tab, label: 'Members', icon: <Users size={14} /> }] : []),
     { id: 'branches', label: 'Branches', icon: <Building2 size={14} /> },
   ];
 
@@ -409,14 +453,21 @@ export function App() {
           </nav>
 
           <div className="masthead-actions">
+            {user && (
+              <span className="badge hide-sm">
+                {roleView === 'staff' ? 'Staff / Admin' : 'Reader'}
+              </span>
+            )}
             <span className="badge hide-sm" title={apiOnline ? 'API Connected' : 'API Offline'}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: apiOnline ? 'var(--status-success)' : 'var(--status-danger)' }} />
               {apiOnline ? 'Live' : 'Offline'}
             </span>
-            <button type="button" className="btn" onClick={() => setShowNotifications((s) => !s)} aria-label="Notifications">
-              <Bell size={14} />
-              <span className="mono">{notifications.length}</span>
-            </button>
+            {roleView === 'reader' && (
+              <button type="button" className="btn" onClick={() => setShowNotifications((s) => !s)} aria-label="Notifications">
+                <Bell size={14} />
+                <span className="mono">{notifications.length}</span>
+              </button>
+            )}
             <span className="hide-sm"><ThemeToggle /></span>
             {user ? (
               <button type="button" className="btn hide-sm" onClick={logout}>
@@ -424,19 +475,21 @@ export function App() {
                 <span>{user.username}</span>
               </button>
             ) : (
-              <button type="button" className="btn hide-sm" onClick={() => setShowAuth(true)}>
+              <button type="button" className="btn btn-primary hide-sm" onClick={() => setShowAuth(true)}>
                 <LogIn size={14} />
                 <span>Sign In</span>
               </button>
             )}
-            <button type="button" className="btn btn-primary" onClick={() => setShowAddBook(true)}>
-              <Plus size={14} /> <span className="hide-sm">Catalog</span>
-            </button>
+            {roleView === 'staff' && (
+              <button type="button" className="btn btn-primary" onClick={() => setShowAddBook(true)}>
+                <Plus size={14} /> <span className="hide-sm">Catalog</span>
+              </button>
+            )}
 
-            {showNotifications && (
+            {showNotifications && roleView === 'reader' && (
               <div className="panel" style={{ position: 'absolute', top: '120%', right: 0, width: 310, zIndex: 50 }}>
                 <div className="panel-header" style={{ marginBottom: '0.6rem' }}>
-                  <strong style={{ fontSize: '0.86rem' }}>Notifications ({notifications.length})</strong>
+                  <strong style={{ fontSize: '0.86rem' }}>My Notifications ({notifications.length})</strong>
                   {notifications.length > 0 && (
                     <button type="button" className="btn" style={{ padding: '0.2rem 0.5rem', minHeight: 28, fontSize: '0.72rem' }} onClick={handleMarkAllRead}>
                       Mark read
@@ -467,17 +520,26 @@ export function App() {
             <section className="bento-hero">
               <div className="bento-headline-tile">
                 <div>
-                  <span className="eyebrow">Architectural Archive • Vol. 2026</span>
+                  <span className="eyebrow">
+                    {roleView === 'staff' ? 'Staff Command • Vol. 2026' : roleView === 'reader' ? `Reader Portal • ${user?.fullName}` : 'Public Archive • Vol. 2026'}
+                  </span>
                   <h1 className="display-title" style={{ marginTop: '0.65rem' }}>
                     A Living Archive of Human Thought.
                   </h1>
                 </div>
                 <p className="editorial-lead">
-                  Explore curated engineering monographs, Ethiopian literary landmarks, and multi-branch circulation inside an architectural digital reading room.
+                  {roleView === 'staff'
+                    ? 'Manage multi-branch collections, physical barcoded inventory, circulation, and member governance.'
+                    : 'Explore curated engineering monographs, Ethiopian literary landmarks, and interactive 3D editions.'}
                 </p>
                 <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <button type="button" className="btn btn-primary" onClick={() => setTab('catalog')}>Browse Exhibition</button>
-                  <button type="button" className="btn" onClick={() => setTab('floor3d')}>Enter 3D Shelves</button>
+                  <button type="button" className="btn" onClick={() => setTab('floor3d')}>Enter 3D Room</button>
+                  {roleView === 'guest' && (
+                    <button type="button" className="btn" onClick={() => setShowAuth(true)}>
+                      <LogIn size={14} /> Member Sign In
+                    </button>
+                  )}
                   <button type="button" className="btn" onClick={loadAll} title="Sync"><RefreshCw size={14} /></button>
                 </div>
               </div>
@@ -487,56 +549,102 @@ export function App() {
               </div>
             </section>
 
-            <section className="telemetry-strip" aria-label="Archive Telemetry">
-              <div className="telemetry-cell">
-                <span className="telemetry-label">Cataloged Titles</span>
-                <span className="telemetry-num">{analytics?.totalBooks ?? books.length}</span>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                  {analytics?.availableCopies ?? 0} of {analytics?.totalCopies ?? 0} on shelf
-                </span>
-              </div>
-              <div className="telemetry-cell">
-                <span className="telemetry-label">Active Circulation</span>
-                <span className="telemetry-num">{analytics?.activeLoans ?? 0}</span>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                  {analytics?.overdueLoans ?? 0} overdue • {analytics?.pendingReservations ?? 0} holds
-                </span>
-              </div>
-              <div className="telemetry-cell">
-                <span className="telemetry-label">Registered Members</span>
-                <span className="telemetry-num">{analytics?.activeMembers ?? members.length}</span>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                  Across {branches.length} branches
-                </span>
-              </div>
-              <div className="telemetry-cell">
-                <span className="telemetry-label">Ledger Fines</span>
-                <span className="telemetry-num">${(analytics?.totalOutstandingFines ?? 0).toFixed(2)}</span>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                  ${(analytics?.totalFinesCollected ?? 0).toFixed(2)} settled
-                </span>
-              </div>
-            </section>
+            {roleView === 'staff' && (
+              <>
+                <section className="telemetry-strip" aria-label="System Telemetry">
+                  <div className="telemetry-cell">
+                    <span className="telemetry-label">Cataloged Titles</span>
+                    <span className="telemetry-num">{analytics?.totalBooks ?? books.length}</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      {analytics?.availableCopies ?? 0} of {analytics?.totalCopies ?? 0} on shelf
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-label">Active Circulation</span>
+                    <span className="telemetry-num">{analytics?.activeLoans ?? 0}</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      {analytics?.overdueLoans ?? 0} overdue • {analytics?.pendingReservations ?? 0} holds
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-label">Registered Members</span>
+                    <span className="telemetry-num">{analytics?.activeMembers ?? members.length}</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      Across {branches.length} branches
+                    </span>
+                  </div>
+                  <div className="telemetry-cell">
+                    <span className="telemetry-label">Ledger Fines</span>
+                    <span className="telemetry-num">${(analytics?.totalOutstandingFines ?? 0).toFixed(2)}</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                      ${(analytics?.totalFinesCollected ?? 0).toFixed(2)} settled
+                    </span>
+                  </div>
+                </section>
 
-            <section className="bento-mosaic">
-              <div className="bento-span-7">
-                {analytics && (
-                  <AnalyticsCharts monthly={analytics.monthlyCirculation} categories={analytics.categoryBreakdown} />
-                )}
-              </div>
+                <section className="bento-mosaic">
+                  <div className="bento-span-7">
+                    {analytics && (
+                      <AnalyticsCharts monthly={analytics.monthlyCirculation} categories={analytics.categoryBreakdown} />
+                    )}
+                  </div>
 
-              <div className="bento-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                  <div className="bento-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                    {featuredSpotlight && (
+                      <article className="panel" style={{ display: 'grid', gridTemplateColumns: '108px 1fr', gap: '1.1rem', alignItems: 'center', cursor: 'pointer' }} onClick={() => setSelectedBook(featuredSpotlight)}>
+                        <img
+                          src={resolveBookCoverUrl(featuredSpotlight)}
+                          alt={featuredSpotlight.title}
+                          style={{ width: 108, aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-book)' }}
+                        />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                          <span className="eyebrow">Curator's Spotlight</span>
+                          <h3 style={{ fontSize: '1.15rem' }}>{featuredSpotlight.title}</h3>
+                          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{featuredSpotlight.authorName}</span>
+                          <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            Shelf {featuredSpotlight.shelfLocation} • ★ {featuredSpotlight.averageRating.toFixed(1)}
+                          </span>
+                        </div>
+                      </article>
+                    )}
+
+                    <section className="panel">
+                      <div className="panel-header" style={{ marginBottom: '0.65rem' }}>
+                        <h3 style={{ fontSize: '1.02rem' }}>Security &amp; Audit Ledger</h3>
+                        <span className="badge mono">{auditLogs.length} events</span>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: 190, overflowY: 'auto' }}>
+                        {auditLogs.map((log) => (
+                          <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', fontSize: '0.78rem', paddingBottom: '0.4rem', borderBottom: '1px solid var(--border-hairline)' }}>
+                            <div>
+                              <span className="mono badge" style={{ marginInlineEnd: '0.4rem' }}>{log.action}</span>
+                              <span>{log.details}</span>
+                            </div>
+                            <span className="mono" style={{ color: 'var(--text-muted)', fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
+                              {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {roleView !== 'staff' && (
+              <section className="bento-mosaic">
                 {featuredSpotlight && (
-                  <article className="panel" style={{ display: 'grid', gridTemplateColumns: '108px 1fr', gap: '1.1rem', alignItems: 'center', cursor: 'pointer' }} onClick={() => setSelectedBook(featuredSpotlight)}>
+                  <article className="panel bento-span-6" style={{ display: 'grid', gridTemplateColumns: '112px 1fr', gap: '1.15rem', alignItems: 'center', cursor: 'pointer' }} onClick={() => setSelectedBook(featuredSpotlight)}>
                     <img
                       src={resolveBookCoverUrl(featuredSpotlight)}
                       alt={featuredSpotlight.title}
-                      style={{ width: 108, aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-book)' }}
+                      style={{ width: 112, aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-book)' }}
                     />
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                       <span className="eyebrow">Curator's Spotlight</span>
-                      <h3 style={{ fontSize: '1.15rem' }}>{featuredSpotlight.title}</h3>
-                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{featuredSpotlight.authorName}</span>
+                      <h3 style={{ fontSize: '1.2rem' }}>{featuredSpotlight.title}</h3>
+                      <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>{featuredSpotlight.authorName}</span>
                       <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                         Shelf {featuredSpotlight.shelfLocation} • ★ {featuredSpotlight.averageRating.toFixed(1)}
                       </span>
@@ -544,27 +652,42 @@ export function App() {
                   </article>
                 )}
 
-                <section className="panel">
-                  <div className="panel-header" style={{ marginBottom: '0.65rem' }}>
-                    <h3 style={{ fontSize: '1.02rem' }}>Archive Ledger</h3>
-                    <span className="badge mono">{auditLogs.length} events</span>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: 190, overflowY: 'auto' }}>
-                    {auditLogs.map((log) => (
-                      <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', fontSize: '0.78rem', paddingBottom: '0.4rem', borderBottom: '1px solid var(--border-hairline)' }}>
-                        <div>
-                          <span className="mono badge" style={{ marginInlineEnd: '0.4rem' }}>{log.action}</span>
-                          <span>{log.details}</span>
-                        </div>
-                        <span className="mono" style={{ color: 'var(--text-muted)', fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
-                          {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                {roleView === 'reader' && myProfile ? (
+                  <section className="panel bento-span-6" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.85rem' }}>
+                    <div className="panel-header" style={{ marginBottom: 0 }}>
+                      <div>
+                        <span className="eyebrow">My Membership</span>
+                        <h3 style={{ fontSize: '1.15rem', marginTop: '0.2rem' }}>{myProfile.fullName}</h3>
                       </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
-            </section>
+                      <button type="button" className="btn" onClick={() => setCardMember(myProfile)}>
+                        <IdCard size={14} /> Digital Card
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      <span className="badge mono">{myProfile.memberCode}</span>
+                      <span className="badge">{TIER_LABELS[myProfile.tier]}</span>
+                      <span className="badge mono">{myProfile.activeLoanCount} / {myProfile.maxBooksAllowed} active loans</span>
+                      <span className={`badge mono ${myProfile.outstandingFines > 0 ? 'unavailable' : 'available'}`}>
+                        Fines: ${myProfile.outstandingFines.toFixed(2)}
+                      </span>
+                    </div>
+                  </section>
+                ) : (
+                  <section className="panel bento-span-6" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.85rem' }}>
+                    <div>
+                      <span className="eyebrow">Public Membership</span>
+                      <h3 style={{ fontSize: '1.15rem', marginTop: '0.2rem' }}>Join LibraryCore</h3>
+                      <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                        Create a free reader account to borrow volumes, place holds, curate reading lists, and get your digital library card.
+                      </p>
+                    </div>
+                    <button type="button" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => setShowAuth(true)}>
+                      <LogIn size={14} /> Sign In or Sign Up
+                    </button>
+                  </section>
+                )}
+              </section>
+            )}
           </>
         )}
 
@@ -606,9 +729,11 @@ export function App() {
                 <input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} />
                 Available Only
               </label>
-              <a href={api.exportCatalogCsvUrl()} download className="btn" style={{ textDecoration: 'none', width: '100%' }}>
-                <Download size={14} /> Export CSV
-              </a>
+              {roleView === 'staff' && (
+                <a href={api.exportCatalogCsvUrl()} download className="btn" style={{ textDecoration: 'none', width: '100%' }}>
+                  <Download size={14} /> Export CSV
+                </a>
+              )}
             </aside>
 
             <div className="exhibition-grid">
@@ -638,35 +763,39 @@ export function App() {
           <ShelfNavigator3D books={books} onSelectBook={setSelectedBook} />
         )}
 
-        {tab === 'circulation' && (
+        {tab === 'circulation' && roleView !== 'guest' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <section className="panel">
-              <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
-                <h2 style={{ fontSize: '1.15rem' }}>Circulation Desk</h2>
-                <button type="button" className="btn" onClick={handleScanOverdue}>
-                  <AlertTriangle size={14} /> Scan &amp; Flag Overdue
-                </button>
-              </div>
-              <form onSubmit={handleQuickCheckout} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
-                <div className="field" style={{ flex: '1 1 220px' }}>
-                  <label htmlFor="qc-member">Member</label>
-                  <select id="qc-member" className="select" value={checkoutMemberId} onChange={(e) => setCheckoutMemberId(Number(e.target.value))}>
-                    {members.map((m) => <option key={m.id} value={m.id}>{m.fullName} ({m.memberCode})</option>)}
-                  </select>
+            {roleView === 'staff' && (
+              <section className="panel">
+                <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
+                  <h2 style={{ fontSize: '1.15rem' }}>Staff Circulation Desk</h2>
+                  <button type="button" className="btn" onClick={handleScanOverdue}>
+                    <AlertTriangle size={14} /> Scan &amp; Flag Overdue
+                  </button>
                 </div>
-                <div className="field" style={{ flex: '1 1 260px' }}>
-                  <label htmlFor="qc-book">Volume</label>
-                  <select id="qc-book" className="select" value={checkoutBookId} onChange={(e) => setCheckoutBookId(Number(e.target.value))}>
-                    {books.map((b) => <option key={b.id} value={b.id}>{b.title} ({b.availableCopies} avail)</option>)}
-                  </select>
-                </div>
-                <button type="submit" className="btn btn-primary">Check Out Volume</button>
-              </form>
-            </section>
+                <form onSubmit={handleQuickCheckout} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
+                  <div className="field" style={{ flex: '1 1 220px' }}>
+                    <label htmlFor="qc-member">Member</label>
+                    <select id="qc-member" className="select" value={checkoutMemberId} onChange={(e) => setCheckoutMemberId(Number(e.target.value))}>
+                      {members.map((m) => <option key={m.id} value={m.id}>{m.fullName} ({m.memberCode})</option>)}
+                    </select>
+                  </div>
+                  <div className="field" style={{ flex: '1 1 260px' }}>
+                    <label htmlFor="qc-book">Volume</label>
+                    <select id="qc-book" className="select" value={checkoutBookId} onChange={(e) => setCheckoutBookId(Number(e.target.value))}>
+                      {books.map((b) => <option key={b.id} value={b.id}>{b.title} ({b.availableCopies} avail)</option>)}
+                    </select>
+                  </div>
+                  <button type="submit" className="btn btn-primary">Check Out Volume</button>
+                </form>
+              </section>
+            )}
 
             <section className="panel">
               <div className="panel-header">
-                <h2 id="loans-table-caption" style={{ fontSize: '1.15rem' }}>Active &amp; Recent Loans</h2>
+                <h2 id="loans-table-caption" style={{ fontSize: '1.15rem' }}>
+                  {roleView === 'staff' ? 'All Active & Recent Loans' : 'My Borrowed Volumes'}
+                </h2>
                 <span className="badge mono">{loans.length} records</span>
               </div>
               <div tabIndex={0} role="region" aria-labelledby="loans-table-caption" className="table-wrapper">
@@ -674,7 +803,7 @@ export function App() {
                   <thead>
                     <tr>
                       <th>Book</th>
-                      <th>Member</th>
+                      {roleView === 'staff' && <th>Member</th>}
                       <th>Borrowed</th>
                       <th>Due Date</th>
                       <th>Status</th>
@@ -686,7 +815,9 @@ export function App() {
                     {loans.map((loan) => (
                       <tr key={loan.id}>
                         <th>{loan.bookTitle}</th>
-                        <td>{loan.memberName} <span className="mono" style={{ color: 'var(--text-muted)' }}>({loan.memberCode})</span></td>
+                        {roleView === 'staff' && (
+                          <td>{loan.memberName} <span className="mono" style={{ color: 'var(--text-muted)' }}>({loan.memberCode})</span></td>
+                        )}
                         <td className="mono">{new Date(loan.borrowedAt).toLocaleDateString()}</td>
                         <td className="mono">{new Date(loan.dueAt).toLocaleDateString()}</td>
                         <td>
@@ -698,7 +829,9 @@ export function App() {
                         <td style={{ display: 'flex', gap: '0.4rem' }}>
                           {!loan.returnedAt && (
                             <>
-                              <button type="button" className="btn btn-primary" onClick={() => handleReturnLoan(loan.id)}>Return</button>
+                              {roleView === 'staff' && (
+                                <button type="button" className="btn btn-primary" onClick={() => handleReturnLoan(loan.id)}>Return</button>
+                              )}
                               <button type="button" className="btn" onClick={() => handleRenewLoan(loan.id)}>Renew</button>
                             </>
                           )}
@@ -712,7 +845,9 @@ export function App() {
 
             <section className="panel">
               <div className="panel-header">
-                <h2 id="res-table-caption" style={{ fontSize: '1.15rem' }}>Reservation Queue</h2>
+                <h2 id="res-table-caption" style={{ fontSize: '1.15rem' }}>
+                  {roleView === 'staff' ? 'Reservation Queue' : 'My Reservations'}
+                </h2>
                 <span className="badge amber mono">{reservations.length} holds</span>
               </div>
               <div tabIndex={0} role="region" aria-labelledby="res-table-caption" className="table-wrapper">
@@ -720,7 +855,7 @@ export function App() {
                   <thead>
                     <tr>
                       <th>Volume</th>
-                      <th>Member</th>
+                      {roleView === 'staff' && <th>Member</th>}
                       <th>Queue #</th>
                       <th>Expires</th>
                       <th>Actions</th>
@@ -730,13 +865,15 @@ export function App() {
                     {reservations.map((r) => (
                       <tr key={r.id}>
                         <th>{r.bookTitle}</th>
-                        <td>{r.memberName}</td>
+                        {roleView === 'staff' && <td>{r.memberName}</td>}
                         <td className="mono">#{r.queuePosition}</td>
                         <td className="mono">{new Date(r.expiresAt).toLocaleDateString()}</td>
                         <td style={{ display: 'flex', gap: '0.4rem' }}>
                           {r.status <= 2 && (
                             <>
-                              <button type="button" className="btn btn-primary" onClick={() => handleFulfillReservation(r.id)}>Fulfill</button>
+                              {roleView === 'staff' && (
+                                <button type="button" className="btn btn-primary" onClick={() => handleFulfillReservation(r.id)}>Fulfill</button>
+                              )}
                               <button type="button" className="btn" onClick={() => handleCancelReservation(r.id)}>Cancel</button>
                             </>
                           )}
@@ -750,19 +887,21 @@ export function App() {
           </div>
         )}
 
-        {tab === 'lists' && (
+        {tab === 'lists' && roleView !== 'guest' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
                 <h2 style={{ fontSize: '1.15rem' }}>Create Curated Reading List</h2>
               </div>
               <form onSubmit={handleCreateReadingList} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
-                <div className="field" style={{ flex: '1 1 180px' }}>
-                  <label htmlFor="rl-member">Curator</label>
-                  <select id="rl-member" className="select" value={newListMemberId} onChange={(e) => setNewListMemberId(Number(e.target.value))}>
-                    {members.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}
-                  </select>
-                </div>
+                {roleView === 'staff' && (
+                  <div className="field" style={{ flex: '1 1 180px' }}>
+                    <label htmlFor="rl-member">Curator</label>
+                    <select id="rl-member" className="select" value={newListMemberId} onChange={(e) => setNewListMemberId(Number(e.target.value))}>
+                      {members.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}
+                    </select>
+                  </div>
+                )}
                 <div className="field" style={{ flex: '1 1 200px' }}>
                   <label htmlFor="rl-name">List Name</label>
                   <input id="rl-name" className="input" placeholder="e.g. Systems Engineering" value={newListName} onChange={(e) => setNewListName(e.target.value)} required />
@@ -776,57 +915,64 @@ export function App() {
             </section>
 
             <div className="grid-2">
-              {readingLists.map((list) => (
-                <section key={list.id} className="panel">
-                  <div className="panel-header">
-                    <div>
-                      <h3 style={{ fontSize: '1.1rem' }}>{list.name}</h3>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Curated by {list.memberName}</span>
+              {readingLists.map((list) => {
+                const canEdit = roleView === 'staff' || list.memberId === user?.memberId;
+                return (
+                  <section key={list.id} className="panel">
+                    <div className="panel-header">
+                      <div>
+                        <h3 style={{ fontSize: '1.1rem' }}>{list.name}</h3>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Curated by {list.memberName}</span>
+                      </div>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          onClick={async () => {
+                            await api.deleteReadingList(list.id);
+                            notify('Reading list deleted.');
+                            loadAll();
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      onClick={async () => {
-                        await api.deleteReadingList(list.id);
-                        notify('Reading list deleted.');
-                        loadAll();
-                      }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  {list.description && <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 0 }}>{list.description}</p>}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    {list.items.length === 0 ? (
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No volumes yet — open any book in Catalog to save it here.</span>
-                    ) : (
-                      list.items.map((item) => (
-                        <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.55rem 0.7rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', fontSize: '0.84rem' }}>
-                          <div>
-                            <strong>{item.bookTitle}</strong> <span style={{ color: 'var(--text-secondary)' }}>— {item.authorName}</span>
+                    {list.description && <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 0 }}>{list.description}</p>}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      {list.items.length === 0 ? (
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No volumes yet — open any book in Catalog to save it here.</span>
+                      ) : (
+                        list.items.map((item) => (
+                          <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.55rem 0.7rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', fontSize: '0.84rem' }}>
+                            <div>
+                              <strong>{item.bookTitle}</strong> <span style={{ color: 'var(--text-secondary)' }}>— {item.authorName}</span>
+                            </div>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                className="btn"
+                                style={{ padding: '0.25rem 0.6rem', minHeight: 28, fontSize: '0.75rem' }}
+                                onClick={async () => {
+                                  await api.removeBookFromReadingList(list.id, item.bookId);
+                                  loadAll();
+                                }}
+                              >
+                                Remove
+                              </button>
+                            )}
                           </div>
-                          <button
-                            type="button"
-                            className="btn"
-                            style={{ padding: '0.25rem 0.6rem', minHeight: 28, fontSize: '0.75rem' }}
-                            onClick={async () => {
-                              await api.removeBookFromReadingList(list.id, item.bookId);
-                              loadAll();
-                            }}
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </section>
-              ))}
+                        ))
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           </div>
         )}
 
-        {tab === 'members' && (
+        {tab === 'members' && roleView === 'staff' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
@@ -915,12 +1061,14 @@ export function App() {
               <div className="panel-header" style={{ marginBottom: 0 }}>
                 <h2 style={{ fontSize: '1.15rem' }}>Library Branches</h2>
               </div>
-              <form onSubmit={handleCreateBranch} className="form-grid">
-                <input className="input" placeholder="Branch Name" value={newBranchName} onChange={(e) => setNewBranchName(e.target.value)} required />
-                <input className="input" placeholder="Code (e.g. KAZ-04)" value={newBranchCode} onChange={(e) => setNewBranchCode(e.target.value)} required />
-                <input className="input" placeholder="Address" value={newBranchAddress} onChange={(e) => setNewBranchAddress(e.target.value)} />
-                <button type="submit" className="btn btn-primary">Add Branch</button>
-              </form>
+              {roleView === 'staff' && (
+                <form onSubmit={handleCreateBranch} className="form-grid">
+                  <input className="input" placeholder="Branch Name" value={newBranchName} onChange={(e) => setNewBranchName(e.target.value)} required />
+                  <input className="input" placeholder="Code (e.g. KAZ-04)" value={newBranchCode} onChange={(e) => setNewBranchCode(e.target.value)} required />
+                  <input className="input" placeholder="Address" value={newBranchAddress} onChange={(e) => setNewBranchAddress(e.target.value)} />
+                  <button type="submit" className="btn btn-primary">Add Branch</button>
+                </form>
+              )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 {branches.map((br) => (
                   <div key={br.id} className="panel" style={{ background: 'var(--bg-elevated)', padding: '0.85rem' }}>
@@ -944,12 +1092,14 @@ export function App() {
                 <div className="panel-header" style={{ marginBottom: 0 }}>
                   <h2 style={{ fontSize: '1.15rem' }}>Authors</h2>
                 </div>
-                <form onSubmit={handleCreateAuthor} className="form-grid">
-                  <input className="input" placeholder="First Name" value={newAuthorFirst} onChange={(e) => setNewAuthorFirst(e.target.value)} required />
-                  <input className="input" placeholder="Last Name" value={newAuthorLast} onChange={(e) => setNewAuthorLast(e.target.value)} required />
-                  <input className="input" placeholder="Nationality" value={newAuthorNat} onChange={(e) => setNewAuthorNat(e.target.value)} />
-                  <button type="submit" className="btn btn-primary">Add Author</button>
-                </form>
+                {roleView === 'staff' && (
+                  <form onSubmit={handleCreateAuthor} className="form-grid">
+                    <input className="input" placeholder="First Name" value={newAuthorFirst} onChange={(e) => setNewAuthorFirst(e.target.value)} required />
+                    <input className="input" placeholder="Last Name" value={newAuthorLast} onChange={(e) => setNewAuthorLast(e.target.value)} required />
+                    <input className="input" placeholder="Nationality" value={newAuthorNat} onChange={(e) => setNewAuthorNat(e.target.value)} />
+                    <button type="submit" className="btn btn-primary">Add Author</button>
+                  </form>
+                )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: 260, overflowY: 'auto' }}>
                   {authors.map((a) => (
                     <div key={a.id} className="panel" style={{ background: 'var(--bg-elevated)', padding: '0.75rem' }}>
@@ -967,10 +1117,12 @@ export function App() {
                 <div className="panel-header" style={{ marginBottom: 0 }}>
                   <h2 style={{ fontSize: '1.15rem' }}>Knowledge Domains</h2>
                 </div>
-                <form onSubmit={handleCreateCategory} style={{ display: 'flex', gap: '0.5rem' }}>
-                  <input className="input" placeholder="New Category Name" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} required />
-                  <button type="submit" className="btn btn-primary">Add</button>
-                </form>
+                {roleView === 'staff' && (
+                  <form onSubmit={handleCreateCategory} style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input className="input" placeholder="New Category Name" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} required />
+                    <button type="submit" className="btn btn-primary">Add</button>
+                  </form>
+                )}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
                   {categories.map((c) => (
                     <span key={c.id} className="badge">{c.name} ({c.bookCount})</span>
@@ -984,8 +1136,11 @@ export function App() {
 
       <BookDetailModal
         book={selectedBook}
+        roleView={roleView}
+        currentMemberId={user?.memberId}
         members={members}
         readingLists={readingLists}
+        onRequireAuth={() => setShowAuth(true)}
         onClose={() => setSelectedBook(null)}
         onActionSuccess={(msg) => {
           notify(msg);
@@ -993,17 +1148,19 @@ export function App() {
         }}
       />
 
-      <AddBookModal
-        open={showAddBook}
-        authors={authors}
-        categories={categories}
-        branches={branches}
-        onClose={() => setShowAddBook(false)}
-        onCreated={() => {
-          notify('New volume added to catalog.');
-          loadAll();
-        }}
-      />
+      {roleView === 'staff' && (
+        <AddBookModal
+          open={showAddBook}
+          authors={authors}
+          categories={categories}
+          branches={branches}
+          onClose={() => setShowAddBook(false)}
+          onCreated={() => {
+            notify('New volume added to catalog.');
+            loadAll();
+          }}
+        />
+      )}
 
       <AuthModal
         open={showAuth}
