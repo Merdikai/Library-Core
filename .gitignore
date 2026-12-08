@@ -1,33 +1,41 @@
-# .NET / Visual Studio / Rider
+# .NET / Visual Studio / Rider / VS Code
 bin/
 obj/
 *.user
+*.userprefs
 *.suo
 *.cache
 *.log
 .vs/
+.vscode/
 .idea/
 TestResults/
 *.trx
 *.coverage
+coverage/
+*.lcov
 
 # Node / Vite / React Frontend
 node_modules/
 dist/
 dist-ssr/
 *.local
+*.tsbuildinfo
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Database / Secrets
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
+*.sqlite-shm
+*.sqlite-wal
 appsettings.Production.json
 
 # OS / Misc
 .DS_Store
 Thumbs.db
 *.tmp
-
-*.tsbuildinfo
+*.bak

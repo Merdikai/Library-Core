@@ -1,38 +1,94 @@
-# LibraryCore — Enterprise Clean Architecture Library OS
+<div align="center">
+  <img src="LibraryClient/public/assets/library-emblem.jpg" alt="LibraryCore Emblem" width="84" />
+  <h1>LibraryCore</h1>
+  <p><strong>Clean Architecture .NET 10 Library OS • MediatR &amp; AutoMapper • Real-Life Three.js • Role-Based Access Control</strong></p>
+</div>
 
-A full-stack, Clean Architecture Library Management System built with **.NET 10**, **MediatR (`ISender`)**, **AutoMapper (`IMapper`)**, **FluentValidation**, **Entity Framework Core** (PostgreSQL & SQLite), and a bespoke **React 19 + TypeScript + Vite** architectural frontend.
+<p align="center">
+  <img src="LibraryClient/public/assets/library-hero.jpg" alt="LibraryCore Architectural Atrium" width="100%" />
+</p>
 
-## Architecture Overview
+---
+
+## Overview
+
+**LibraryCore** is a full-stack, enterprise **Clean Architecture** Library Management System built with **.NET 10**, **MediatR (`ISender`)**, **AutoMapper (`IMapper`)**, **FluentValidation**, **Entity Framework Core** (SQLite & PostgreSQL), and a responsive **React 19 + TypeScript + Three.js** editorial frontend.
+
+### Curated Editorial Covers & 3D Reading Room
+
+<p align="center">
+  <img src="LibraryClient/public/assets/covers/clean-architecture.jpg" alt="Clean Architecture Cover" width="15%" />
+  <img src="LibraryClient/public/assets/covers/ddia.jpg" alt="Designing Data-Intensive Applications Cover" width="15%" />
+  <img src="LibraryClient/public/assets/covers/ethiopian-classic.jpg" alt="Ethiopian Classic Cover" width="15%" />
+  <img src="LibraryClient/public/assets/covers/design-things.jpg" alt="Design of Everyday Things Cover" width="15%" />
+  <img src="LibraryClient/public/assets/covers/cosmos.jpg" alt="Cosmos Cover" width="15%" />
+  <img src="LibraryClient/public/assets/covers/sapiens.jpg" alt="Sapiens Cover" width="15%" />
+</p>
+
+<p align="center">
+  <img src="LibraryClient/public/assets/featured-collection.jpg" alt="Featured Hardcover Collection" width="100%" />
+</p>
+
+---
+
+## Clean Architecture Structure
 
 ```text
 LibrarySystem/
 ├── LibrarySystem.Api/             # Presentation Layer (Controllers w/ ISender & IMapper, DTOs, Middlewares, Filters)
 ├── LibrarySystem.Application/     # Core Logic (Commands, Queries, Handlers, Validators, Mappings, Behaviors, Services)
 ├── LibrarySystem.Domain/          # Core Domain (Entities, ValueObjects, Enums, Aggregates, Events, Interfaces, Exceptions)
-└── LibrarySystem.Infrastructure/  # Data & External (DbContext, Configurations, Repositories, UnitOfWork, Identity, SeedData)
-LibraryClient/                     # React + TypeScript + Vite Architectural UI
+├── LibrarySystem.Infrastructure/  # Data & External (DbContext, Configurations, Repositories, UnitOfWork, Identity, Migrations, SeedData)
+└── LibrarySystem.Tests/           # xUnit Automated Test Suite (28 tests)
+LibraryClient/                     # React 19 + TypeScript + Vite + Three.js Editorial UI
 ```
 
+---
+
 ## Key Features
-- **CQRS with MediatR & AutoMapper**: Every controller in `LibrarySystem.Api` injects `ISender` and `IMapper`, mapping request DTOs to Commands/Queries in `/Commands` and `/Queries` and dispatching them through `LoggingBehavior` and `ValidationBehavior` pipelines.
-- **Rich Domain Model**: `Book`, `Author`, `Category`, `Member`, `Loan`, `Reservation`, `BookReview`, `LibraryBranch`, `BookCopy`, `FinePayment`, `ReadingList`, `Notification`, `AuditLog`, and `AppUser`, plus Value Objects (`Isbn`, `Money`, `Address`, `DateRange`) and Aggregates (`CirculationAggregate`, `BookCatalogAggregate`).
-- **JWT Authentication & PBKDF2 Hashing**: Built-in `/api/auth/login` and `/api/auth/register` with seeded demo accounts (`admin` / `Admin@123` and `sara` / `Reader@123`).
-- **Architectural Frontend & Real-Life Three.js**: Obsidian & Alabaster `light-dark()` theme system, interactive 3D Reading Room Atrium (`LibraryAtrium3D`), articulated 3D Hardcover Book Inspector (`BookInspector3D`), 3D Shelf Explorer (`ShelfNavigator3D`), native `<dialog>` top-layer modals, container-query responsive tables, SVG circulation analytics, and printable Digital Library Cards.
-- **Real-Life Library Operations**: Physical `BookCopy` barcode & condition tracking, automated overdue loan scanner (`POST /api/loans/process-overdue`), member borrowing eligibility checks (`GET /api/members/{id}/eligibility`), and CSV catalog export (`GET /api/books/export/csv`).
-- **Automated Tests**: 19 xUnit tests in `LibrarySystem.Tests` (`dotnet test LibrarySystem/LibrarySystem.slnx`).
+
+- **CQRS with `ISender` & `IMapper`**: Every API controller dispatches Commands/Queries from `/Commands` and `/Queries` through MediatR `LoggingBehavior` and `ValidationBehavior` pipelines.
+- **Role-Based Access Control (RBAC) & Hardened Auth**:
+  - Strict `[Authorize]` and `[Authorize(Roles = "Admin,Librarian")]` enforcement across API endpoints and UI views (`Guest`, `Reader`, and `Staff / Admin`).
+  - PBKDF2-SHA256 password hashing, 8+ char complexity validation, and **5-attempt account lockout** (15 minutes) with security audit logging.
+- **Photorealistic Three.js 3D Experiences**:
+  - **The Atrium 3D Stage**: Travertine stone plinth on walnut table with multi-part hardcover collector editions over an architectural backdrop.
+  - **3D Reading Room**: Walnut millwork alcoves, travertine floor, Venetian plaster wall, `RectAreaLight` gallery wash, and interactive multi-part hardcover books.
+  - **3D Book Inspector**: 360° `OrbitControls` with articulated front cover (*Open / Close Cover*) and matte archival paper edges.
+- **Real-Life Library Operations**:
+  - Physical `BookCopy` barcode & condition tracking (`LC-XXXX-XX`)
+  - Automated Overdue Loan Scanner (`POST /api/loans/process-overdue`)
+  - Live Member Borrowing Eligibility (`GET /api/members/{id}/eligibility`)
+  - CSV Catalog Export (`GET /api/books/export/csv`) & Printable Digital Library Cards
+  - Curated Reading Lists, Notifications, and Audit Ledger
+- **Three Distinct Themes**: **Paper** (Warm Light), **Obsidian** (Warm Dark), and **Midnight** (Cool Slate), plus a responsive mobile navigation `<dialog>` drawer.
+
+---
 
 ## Quick Start
 
-### 1. Run the Backend API (.NET 10)
+### 1. Start the .NET 10 Backend API (Terminal 1)
 ```powershell
 dotnet run --project LibrarySystem/LibrarySystem.Api/LibrarySystem.Api.csproj --urls http://localhost:5000
 ```
-Swagger UI is available at `http://localhost:5000/swagger`.
+- **Swagger UI:** `http://localhost:5000/swagger`
+- **Migrations:** Automatically applied via `context.Database.MigrateAsync()` on startup, followed by `DataSeeder.SeedAsync()`.
 
-### 2. Run the Frontend (Vite + React)
+### 2. Start the React + Vite Frontend (Terminal 2)
 ```powershell
 cd LibraryClient
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`.
+- **App URL:** `http://localhost:5173`
+
+### 3. Run Automated Tests
+```powershell
+dotnet test LibrarySystem/LibrarySystem.slnx
+```
+
+### Demo Accounts
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| **Admin / Chief Librarian** | `admin` | `Admin@123` |
+| **Reader / Member** | `sara` | `Reader@123` |
