@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Activity,
   AlertTriangle,
   Bell,
   BookMarked,
   BookOpen,
   Building2,
   Box,
-  CreditCard,
   Download,
   IdCard,
   LayoutDashboard,
@@ -22,7 +20,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { resolveBookCoverUrl } from './three/coverResolver';
 import { AddBookModal } from './components/AddBookModal';
 import { AnalyticsCharts } from './components/AnalyticsCharts';
 import { AuthModal } from './components/AuthModal';
@@ -32,6 +29,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { LibraryAtrium3D } from './components/three/LibraryAtrium3D';
 import { ShelfNavigator3D } from './components/three/ShelfNavigator3D';
 import { api } from './services/api';
+import { resolveBookCoverUrl } from './three/coverResolver';
 import type {
   AuditLogDto,
   AuthResponseDto,
@@ -91,11 +89,9 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [apiOnline, setApiOnline] = useState(true);
 
-  // Quick Circulation state
   const [checkoutMemberId, setCheckoutMemberId] = useState<number>(1);
   const [checkoutBookId, setCheckoutBookId] = useState<number>(1);
 
-  // Quick Creation states
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberTier, setNewMemberTier] = useState(1);
@@ -222,7 +218,7 @@ export function App() {
   const handleScanOverdue = async () => {
     try {
       const res = await api.processOverdueLoans();
-      notify(`Scanned ${res.scannedCount} overdue loans (${res.newlyFlaggedCount} newly flagged, $${res.totalAccruedFees.toFixed(2)} accrued).`);
+      notify(`Scanned ${res.scannedCount} overdue loans (${res.newlyFlaggedCount} newly flagged).`);
       loadAll();
     } catch (e) {
       notify(e instanceof Error ? e.message : 'Overdue scan failed');
@@ -372,111 +368,87 @@ export function App() {
     notify('Signed out.');
   };
 
+  const navItems: { id: Tab; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'The Atrium', icon: <LayoutDashboard size={14} /> },
+    { id: 'catalog', label: 'Catalog', icon: <BookOpen size={14} /> },
+    { id: 'floor3d', label: '3D Room', icon: <Box size={14} /> },
+    { id: 'circulation', label: 'Circulation', icon: <BookMarked size={14} /> },
+    { id: 'lists', label: 'Lists', icon: <ListChecks size={14} /> },
+    { id: 'members', label: 'Members', icon: <Users size={14} /> },
+    { id: 'branches', label: 'Branches', icon: <Building2 size={14} /> },
+  ];
+
+  const featuredSpotlight = (analytics?.topRatedBooks ?? books)[0];
+
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <img src="/assets/library-emblem.jpg" alt="LibraryCore emblem" className="brand-emblem" />
-          <div>
-            <div className="brand-title">LibraryCore</div>
-            <div className="brand-sub">Clean Arch OS</div>
-          </div>
-        </div>
-
-        <nav className="nav-list" aria-label="Primary Navigation">
-          <button type="button" className={`nav-btn ${tab === 'overview' ? 'active' : ''}`} onClick={() => setTab('overview')}>
-            <LayoutDashboard size={16} /> Overview
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => setTab('catalog')}>
-            <BookOpen size={16} /> Catalog
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'floor3d' ? 'active' : ''}`} onClick={() => setTab('floor3d')}>
-            <Box size={16} /> 3D Floor & Shelves
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'circulation' ? 'active' : ''}`} onClick={() => setTab('circulation')}>
-            <BookMarked size={16} /> Circulation Desk
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'lists' ? 'active' : ''}`} onClick={() => setTab('lists')}>
-            <ListChecks size={16} /> Reading Lists
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => setTab('members')}>
-            <Users size={16} /> Members & Fines
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'branches' ? 'active' : ''}`} onClick={() => setTab('branches')}>
-            <Building2 size={16} /> Branches & Authors
-          </button>
-        </nav>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <ThemeToggle />
-          {user ? (
-            <button type="button" className="btn" onClick={logout}>
-              <LogOut size={15} />
-              <span>{user.username}</span>
+    <div className="site-wrapper">
+      <header className="masthead">
+        <div className="masthead-inner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <button type="button" className="btn mobile-only" onClick={openMobileDrawer} aria-label="Open menu">
+              <Menu size={16} />
             </button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={() => setShowAuth(true)}>
-              <LogIn size={15} />
-              <span>Sign In</span>
+            <button type="button" className="brand-lockup" onClick={() => setTab('overview')}>
+              <img src="/assets/library-emblem.jpg" alt="LibraryCore" className="brand-emblem" />
+              <span className="brand-name">LibraryCore</span>
             </button>
-          )}
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button type="button" className="btn mobile-menu-btn" onClick={openMobileDrawer} aria-label="Open navigation menu">
-              <Menu size={18} />
-            </button>
-            <div>
-              <h1 style={{ fontSize: 'clamp(1.1rem, 0.9rem + 1vw, 1.38rem)' }}>
-                {tab === 'overview' && 'Executive Overview'}
-                {tab === 'catalog' && 'Knowledge Catalog'}
-                {tab === 'floor3d' && '3D Floor & Shelf Explorer'}
-                {tab === 'circulation' && 'Circulation & Holds'}
-                {tab === 'lists' && 'Curated Reading Lists'}
-                {tab === 'members' && 'Member Registry'}
-                {tab === 'branches' && 'Branches, Authors & Categories'}
-              </h1>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Press <kbd className="mono">Ctrl+K</kbd> to search catalog • EF Core Migrations Active
-              </span>
-            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', position: 'relative' }}>
-            <span className="status-pill">
-              <span className="pulse-dot" style={{ background: apiOnline ? 'var(--status-success)' : 'var(--status-danger)' }} />
-              {apiOnline ? 'API Connected' : 'API Offline'}
+          <nav className="pill-nav" aria-label="Primary Navigation">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`pill-btn ${tab === item.id ? 'active' : ''}`}
+                onClick={() => setTab(item.id)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="masthead-actions">
+            <span className="badge hide-sm" title={apiOnline ? 'API Connected' : 'API Offline'}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: apiOnline ? 'var(--status-success)' : 'var(--status-danger)' }} />
+              {apiOnline ? 'Live' : 'Offline'}
             </span>
             <button type="button" className="btn" onClick={() => setShowNotifications((s) => !s)} aria-label="Notifications">
-              <Bell size={15} />
+              <Bell size={14} />
               <span className="mono">{notifications.length}</span>
             </button>
-            <button type="button" className="btn" onClick={loadAll}>
-              <RefreshCw size={14} /> Sync
-            </button>
+            <span className="hide-sm"><ThemeToggle /></span>
+            {user ? (
+              <button type="button" className="btn hide-sm" onClick={logout}>
+                <LogOut size={14} />
+                <span>{user.username}</span>
+              </button>
+            ) : (
+              <button type="button" className="btn hide-sm" onClick={() => setShowAuth(true)}>
+                <LogIn size={14} />
+                <span>Sign In</span>
+              </button>
+            )}
             <button type="button" className="btn btn-primary" onClick={() => setShowAddBook(true)}>
-              <Plus size={15} /> Catalog Volume
+              <Plus size={14} /> <span className="hide-sm">Catalog</span>
             </button>
 
             {showNotifications && (
-              <div className="panel" style={{ position: 'absolute', top: '115%', right: 0, width: 320, zIndex: 30, boxShadow: 'var(--shadow-md)' }}>
-                <div className="panel-header" style={{ marginBottom: '0.65rem' }}>
-                  <strong style={{ fontSize: '0.88rem' }}>Notifications ({notifications.length})</strong>
+              <div className="panel" style={{ position: 'absolute', top: '120%', right: 0, width: 310, zIndex: 50 }}>
+                <div className="panel-header" style={{ marginBottom: '0.6rem' }}>
+                  <strong style={{ fontSize: '0.86rem' }}>Notifications ({notifications.length})</strong>
                   {notifications.length > 0 && (
-                    <button type="button" className="btn" style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }} onClick={handleMarkAllRead}>
-                      Mark all read
+                    <button type="button" className="btn" style={{ padding: '0.2rem 0.5rem', minHeight: 28, fontSize: '0.72rem' }} onClick={handleMarkAllRead}>
+                      Mark read
                     </button>
                   )}
                 </div>
                 {notifications.length === 0 ? (
-                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>No unread notifications.</p>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>All caught up.</p>
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                     {notifications.map((n) => (
-                      <div key={n.id} style={{ padding: '0.55rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', fontSize: '0.8rem' }}>
+                      <div key={n.id} style={{ padding: '0.5rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-elevated)', fontSize: '0.78rem' }}>
                         <div style={{ fontWeight: 600 }}>{n.title}</div>
                         <div style={{ color: 'var(--text-secondary)' }}>{n.message}</div>
                       </div>
@@ -486,166 +458,180 @@ export function App() {
               </div>
             )}
           </div>
-        </header>
+        </div>
+      </header>
 
+      <main className="page-container">
         {tab === 'overview' && (
           <>
-            <section className="hero-card">
-              <div className="hero-content">
-                <span className="hero-eyebrow">LibraryCore Architecture</span>
-                <h2 className="hero-title">Precision curation for modern knowledge spaces.</h2>
-                <p className="hero-subtitle">
-                  Unified multi-branch inventory, real-time circulation, member tier governance, and automated late-fee ledgers backed by MediatR, AutoMapper, and EF Core.
+            <section className="bento-hero">
+              <div className="bento-headline-tile">
+                <div>
+                  <span className="eyebrow">Architectural Archive • Vol. 2026</span>
+                  <h1 className="display-title" style={{ marginTop: '0.65rem' }}>
+                    A Living Archive of Human Thought.
+                  </h1>
+                </div>
+                <p className="editorial-lead">
+                  Explore curated engineering monographs, Ethiopian literary landmarks, and multi-branch circulation inside an architectural digital reading room.
                 </p>
                 <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-primary" onClick={() => setTab('catalog')}>Explore Catalog</button>
-                  <button type="button" className="btn" onClick={() => setTab('floor3d')}>3D Floor Explorer</button>
-                  <button type="button" className="btn" onClick={() => setTab('circulation')}>Circulation Desk</button>
+                  <button type="button" className="btn btn-primary" onClick={() => setTab('catalog')}>Browse Exhibition</button>
+                  <button type="button" className="btn" onClick={() => setTab('floor3d')}>Enter 3D Shelves</button>
+                  <button type="button" className="btn" onClick={loadAll} title="Sync"><RefreshCw size={14} /></button>
                 </div>
               </div>
-              <div className="hero-media">
+
+              <div className="bento-stage-tile">
                 <LibraryAtrium3D />
               </div>
             </section>
 
-            <section className="kpi-grid" aria-label="Library Key Metrics">
-              <div className="kpi-card">
-                <div className="kpi-label"><span>Catalog Titles</span><BookOpen size={15} color="var(--text-muted)" /></div>
-                <div className="kpi-value">{analytics?.totalBooks ?? books.length}</div>
-                <div className="kpi-foot">{analytics?.availableCopies ?? 0} of {analytics?.totalCopies ?? 0} copies available</div>
+            <section className="telemetry-strip" aria-label="Archive Telemetry">
+              <div className="telemetry-cell">
+                <span className="telemetry-label">Cataloged Titles</span>
+                <span className="telemetry-num">{analytics?.totalBooks ?? books.length}</span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  {analytics?.availableCopies ?? 0} of {analytics?.totalCopies ?? 0} on shelf
+                </span>
               </div>
-              <div className="kpi-card">
-                <div className="kpi-label"><span>Active Circulation</span><Activity size={15} color="var(--text-muted)" /></div>
-                <div className="kpi-value">{analytics?.activeLoans ?? 0}</div>
-                <div className="kpi-foot">{analytics?.overdueLoans ?? 0} overdue • {analytics?.pendingReservations ?? 0} holds</div>
+              <div className="telemetry-cell">
+                <span className="telemetry-label">Active Circulation</span>
+                <span className="telemetry-num">{analytics?.activeLoans ?? 0}</span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  {analytics?.overdueLoans ?? 0} overdue • {analytics?.pendingReservations ?? 0} holds
+                </span>
               </div>
-              <div className="kpi-card">
-                <div className="kpi-label"><span>Active Members</span><Users size={15} color="var(--text-muted)" /></div>
-                <div className="kpi-value">{analytics?.activeMembers ?? members.length}</div>
-                <div className="kpi-foot">Across {branches.length} branches</div>
+              <div className="telemetry-cell">
+                <span className="telemetry-label">Registered Members</span>
+                <span className="telemetry-num">{analytics?.activeMembers ?? members.length}</span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  Across {branches.length} branches
+                </span>
               </div>
-              <div className="kpi-card">
-                <div className="kpi-label"><span>Outstanding Fines</span><CreditCard size={15} color="var(--text-muted)" /></div>
-                <div className="kpi-value">${(analytics?.totalOutstandingFines ?? 0).toFixed(2)}</div>
-                <div className="kpi-foot">${(analytics?.totalFinesCollected ?? 0).toFixed(2)} collected</div>
+              <div className="telemetry-cell">
+                <span className="telemetry-label">Ledger Fines</span>
+                <span className="telemetry-num">${(analytics?.totalOutstandingFines ?? 0).toFixed(2)}</span>
+                <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                  ${(analytics?.totalFinesCollected ?? 0).toFixed(2)} settled
+                </span>
               </div>
             </section>
 
-            {analytics && (
-              <AnalyticsCharts monthly={analytics.monthlyCirculation} categories={analytics.categoryBreakdown} />
-            )}
+            <section className="bento-mosaic">
+              <div className="bento-span-7">
+                {analytics && (
+                  <AnalyticsCharts monthly={analytics.monthlyCirculation} categories={analytics.categoryBreakdown} />
+                )}
+              </div>
 
-            <div className="grid-2">
-              <section className="panel" style={{ display: 'flex', gap: '1.15rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <img
-                  src="/assets/featured-collection.jpg"
-                  alt="Curated minimalist hardcover collection"
-                  style={{ width: 170, height: 170, objectFit: 'cover', borderRadius: 'var(--radius-md)' }}
-                />
-                <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <span className="badge amber" style={{ alignSelf: 'flex-start' }}>Curator's Spotlight</span>
-                  <h3 style={{ fontSize: '1.1rem' }}>Featured Volumes</h3>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                    Engineering architecture and Ethiopian literary classics ready for immediate checkout.
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    {(analytics?.topRatedBooks ?? books.slice(0, 3)).slice(0, 3).map((b) => (
-                      <button key={b.id} type="button" className="btn" onClick={() => setSelectedBook(b)}>
-                        {b.title}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </section>
-
-              <section className="panel">
-                <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
-                  <h3 style={{ fontSize: '0.98rem' }}>Recent System Activity</h3>
-                  <span className="badge mono">{auditLogs.length} events</span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 185, overflowY: 'auto' }}>
-                  {auditLogs.map((log) => (
-                    <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', fontSize: '0.8rem', paddingBottom: '0.45rem', borderBottom: '1px solid var(--border-subtle)' }}>
-                      <div>
-                        <span className="mono badge" style={{ marginInlineEnd: '0.45rem' }}>{log.action}</span>
-                        <span>{log.details}</span>
-                      </div>
-                      <span className="mono" style={{ color: 'var(--text-muted)', fontSize: '0.72rem', whiteSpace: 'nowrap' }}>
-                        {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              <div className="bento-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                {featuredSpotlight && (
+                  <article className="panel" style={{ display: 'grid', gridTemplateColumns: '108px 1fr', gap: '1.1rem', alignItems: 'center', cursor: 'pointer' }} onClick={() => setSelectedBook(featuredSpotlight)}>
+                    <img
+                      src={resolveBookCoverUrl(featuredSpotlight)}
+                      alt={featuredSpotlight.title}
+                      style={{ width: 108, aspectRatio: '3 / 4', objectFit: 'cover', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-book)' }}
+                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                      <span className="eyebrow">Curator's Spotlight</span>
+                      <h3 style={{ fontSize: '1.15rem' }}>{featuredSpotlight.title}</h3>
+                      <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{featuredSpotlight.authorName}</span>
+                      <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        Shelf {featuredSpotlight.shelfLocation} • ★ {featuredSpotlight.averageRating.toFixed(1)}
                       </span>
                     </div>
-                  ))}
-                </div>
-              </section>
-            </div>
+                  </article>
+                )}
+
+                <section className="panel">
+                  <div className="panel-header" style={{ marginBottom: '0.65rem' }}>
+                    <h3 style={{ fontSize: '1.02rem' }}>Archive Ledger</h3>
+                    <span className="badge mono">{auditLogs.length} events</span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: 190, overflowY: 'auto' }}>
+                    {auditLogs.map((log) => (
+                      <div key={log.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', fontSize: '0.78rem', paddingBottom: '0.4rem', borderBottom: '1px solid var(--border-hairline)' }}>
+                        <div>
+                          <span className="mono badge" style={{ marginInlineEnd: '0.4rem' }}>{log.action}</span>
+                          <span>{log.details}</span>
+                        </div>
+                        <span className="mono" style={{ color: 'var(--text-muted)', fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
+                          {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </section>
           </>
         )}
 
         {tab === 'catalog' && (
-          <>
-            <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-              <div style={{ position: 'relative', flex: '1 1 250px' }}>
-                <Search size={15} style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <section className="catalog-shell">
+            <aside className="filter-rail">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h2 style={{ fontSize: '1.1rem' }}>Filter Archive</h2>
+                <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>{books.length} vols</span>
+              </div>
+              <div style={{ position: 'relative' }}>
+                <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
                 <input
                   ref={searchInputRef}
                   className="input"
-                  style={{ paddingLeft: '2.1rem' }}
-                  placeholder="Search title, ISBN, author, or publisher..."
+                  style={{ paddingLeft: '2rem' }}
+                  placeholder="Title, ISBN, author..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              <select className="select" style={{ width: 200 }} value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}>
-                <option value="">All Categories</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <select className="select" style={{ width: 165 }} value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                <option value="title">Sort: Title A–Z</option>
-                <option value="rating">Sort: Highest Rated</option>
-                <option value="newest">Sort: Newest</option>
-                <option value="available">Sort: Availability</option>
-              </select>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.84rem', cursor: 'pointer' }}>
+              <div className="field">
+                <label htmlFor="cat-select">Domain</label>
+                <select id="cat-select" className="select" value={selectedCategory} onChange={(e) => setSelectedCategory(e.target.value)}>
+                  <option value="">All Domains</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="sort-select">Order</label>
+                <select id="sort-select" className="select" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                  <option value="title">Title A–Z</option>
+                  <option value="rating">Highest Rated</option>
+                  <option value="newest">Newest</option>
+                  <option value="available">Availability</option>
+                </select>
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.84rem', cursor: 'pointer' }}>
                 <input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} />
                 Available Only
               </label>
-              <a href={api.exportCatalogCsvUrl()} download className="btn" style={{ textDecoration: 'none' }}>
+              <a href={api.exportCatalogCsvUrl()} download className="btn" style={{ textDecoration: 'none', width: '100%' }}>
                 <Download size={14} /> Export CSV
               </a>
-            </section>
+            </aside>
 
-            <section className="book-grid">
+            <div className="exhibition-grid">
               {books.map((book) => (
-                <article key={book.id} className="book-card" onClick={() => setSelectedBook(book)}>
-                  <div className="book-badge-row">
-                    <span className="badge">{book.categoryName}</span>
-                    <span className={`badge ${book.availableCopies > 0 ? 'available' : 'unavailable'}`}>
+                <article key={book.id} className="exhibition-card" onClick={() => setSelectedBook(book)}>
+                  <div className="exhibition-cover-wrap">
+                    <img src={resolveBookCoverUrl(book)} alt={`${book.title} cover`} loading="lazy" />
+                    <span className="exhibition-avail-dot">
                       {book.availableCopies}/{book.totalCopies} avail
                     </span>
                   </div>
-                  <div className="book-card-top">
-                    <img
-                      src={resolveBookCoverUrl(book)}
-                      alt={`${book.title} cover`}
-                      className="book-thumb"
-                      loading="lazy"
-                    />
-                    <div>
-                      <h3 style={{ fontSize: '0.98rem', marginBottom: '0.2rem' }}>{book.title}</h3>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>{book.authorName}</div>
-                      <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                        {(book.description || '').slice(0, 88)}{(book.description || '').length > 88 ? '…' : ''}
-                      </p>
+                  <div>
+                    <span className="eyebrow" style={{ fontSize: '0.66rem' }}>{book.categoryName}</span>
+                    <h3 style={{ fontSize: '1.06rem', marginTop: '0.15rem' }}>{book.title}</h3>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{book.authorName}</div>
+                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                      ★ {book.averageRating.toFixed(1)} • {book.shelfLocation || 'Main'}
                     </div>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.45rem', borderTop: '1px solid var(--border-subtle)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    <span className="mono">{book.isbn}</span>
-                    <span className="tabular">★ {book.averageRating.toFixed(1)} • {book.shelfLocation || 'Main'}</span>
                   </div>
                 </article>
               ))}
-            </section>
-          </>
+            </div>
+          </section>
         )}
 
         {tab === 'floor3d' && (
@@ -656,7 +642,7 @@ export function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
-                <h2 style={{ fontSize: '1.02rem' }}>Quick Checkout</h2>
+                <h2 style={{ fontSize: '1.15rem' }}>Circulation Desk</h2>
                 <button type="button" className="btn" onClick={handleScanOverdue}>
                   <AlertTriangle size={14} /> Scan &amp; Flag Overdue
                 </button>
@@ -669,7 +655,7 @@ export function App() {
                   </select>
                 </div>
                 <div className="field" style={{ flex: '1 1 260px' }}>
-                  <label htmlFor="qc-book">Book</label>
+                  <label htmlFor="qc-book">Volume</label>
                   <select id="qc-book" className="select" value={checkoutBookId} onChange={(e) => setCheckoutBookId(Number(e.target.value))}>
                     {books.map((b) => <option key={b.id} value={b.id}>{b.title} ({b.availableCopies} avail)</option>)}
                   </select>
@@ -680,7 +666,7 @@ export function App() {
 
             <section className="panel">
               <div className="panel-header">
-                <h2 id="loans-table-caption" style={{ fontSize: '1.05rem' }}>Active & Recent Loans</h2>
+                <h2 id="loans-table-caption" style={{ fontSize: '1.15rem' }}>Active &amp; Recent Loans</h2>
                 <span className="badge mono">{loans.length} records</span>
               </div>
               <div tabIndex={0} role="region" aria-labelledby="loans-table-caption" className="table-wrapper">
@@ -726,7 +712,7 @@ export function App() {
 
             <section className="panel">
               <div className="panel-header">
-                <h2 id="res-table-caption" style={{ fontSize: '1.05rem' }}>Reservation Queue</h2>
+                <h2 id="res-table-caption" style={{ fontSize: '1.15rem' }}>Reservation Queue</h2>
                 <span className="badge amber mono">{reservations.length} holds</span>
               </div>
               <div tabIndex={0} role="region" aria-labelledby="res-table-caption" className="table-wrapper">
@@ -768,7 +754,7 @@ export function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
-                <h2 style={{ fontSize: '1.02rem' }}>Create Curated Reading List</h2>
+                <h2 style={{ fontSize: '1.15rem' }}>Create Curated Reading List</h2>
               </div>
               <form onSubmit={handleCreateReadingList} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
                 <div className="field" style={{ flex: '1 1 180px' }}>
@@ -794,7 +780,7 @@ export function App() {
                 <section key={list.id} className="panel">
                   <div className="panel-header">
                     <div>
-                      <h3 style={{ fontSize: '1.02rem' }}>{list.name}</h3>
+                      <h3 style={{ fontSize: '1.1rem' }}>{list.name}</h3>
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Curated by {list.memberName}</span>
                     </div>
                     <button
@@ -822,7 +808,7 @@ export function App() {
                           <button
                             type="button"
                             className="btn"
-                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+                            style={{ padding: '0.25rem 0.6rem', minHeight: 28, fontSize: '0.75rem' }}
                             onClick={async () => {
                               await api.removeBookFromReadingList(list.id, item.bookId);
                               loadAll();
@@ -844,7 +830,7 @@ export function App() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
-                <h2 style={{ fontSize: '1.02rem' }}>Register New Member</h2>
+                <h2 style={{ fontSize: '1.15rem' }}>Register New Member</h2>
               </div>
               <form onSubmit={handleCreateMember} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end' }}>
                 <div className="field" style={{ flex: '1 1 200px' }}>
@@ -870,7 +856,7 @@ export function App() {
 
             <section className="panel">
               <div className="panel-header">
-                <h2 id="members-table-caption" style={{ fontSize: '1.05rem' }}>Registered Members</h2>
+                <h2 id="members-table-caption" style={{ fontSize: '1.15rem' }}>Member Registry</h2>
                 <span className="badge mono">{members.length} members</span>
               </div>
               <div tabIndex={0} role="region" aria-labelledby="members-table-caption" className="table-wrapper">
@@ -927,7 +913,7 @@ export function App() {
           <div className="grid-2">
             <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               <div className="panel-header" style={{ marginBottom: 0 }}>
-                <h2 style={{ fontSize: '1.05rem' }}>Library Branches</h2>
+                <h2 style={{ fontSize: '1.15rem' }}>Library Branches</h2>
               </div>
               <form onSubmit={handleCreateBranch} className="form-grid">
                 <input className="input" placeholder="Branch Name" value={newBranchName} onChange={(e) => setNewBranchName(e.target.value)} required />
@@ -956,7 +942,7 @@ export function App() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div className="panel-header" style={{ marginBottom: 0 }}>
-                  <h2 style={{ fontSize: '1.05rem' }}>Authors</h2>
+                  <h2 style={{ fontSize: '1.15rem' }}>Authors</h2>
                 </div>
                 <form onSubmit={handleCreateAuthor} className="form-grid">
                   <input className="input" placeholder="First Name" value={newAuthorFirst} onChange={(e) => setNewAuthorFirst(e.target.value)} required />
@@ -979,7 +965,7 @@ export function App() {
 
               <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 <div className="panel-header" style={{ marginBottom: 0 }}>
-                  <h2 style={{ fontSize: '1.05rem' }}>Knowledge Categories</h2>
+                  <h2 style={{ fontSize: '1.15rem' }}>Knowledge Domains</h2>
                 </div>
                 <form onSubmit={handleCreateCategory} style={{ display: 'flex', gap: '0.5rem' }}>
                   <input className="input" placeholder="New Category Name" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} required />
@@ -1032,40 +1018,28 @@ export function App() {
 
       <dialog ref={mobileDrawerRef} className="mobile-drawer" closedby="any" aria-label="Mobile Navigation">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="brand" style={{ padding: 0 }}>
-            <img src="/assets/library-emblem.jpg" alt="LibraryCore emblem" className="brand-emblem" />
-            <div>
-              <div className="brand-title">LibraryCore</div>
-              <div className="brand-sub">Clean Arch OS</div>
-            </div>
+          <div className="brand-lockup">
+            <img src="/assets/library-emblem.jpg" alt="LibraryCore" className="brand-emblem" />
+            <span className="brand-name">LibraryCore</span>
           </div>
           <button type="button" className="btn" onClick={closeMobileDrawer} aria-label="Close menu" autoFocus>
             <X size={16} />
           </button>
         </div>
 
-        <nav className="nav-list" aria-label="Mobile Navigation Links">
-          <button type="button" className={`nav-btn ${tab === 'overview' ? 'active' : ''}`} onClick={() => navigateTo('overview')}>
-            <LayoutDashboard size={16} /> Overview
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'catalog' ? 'active' : ''}`} onClick={() => navigateTo('catalog')}>
-            <BookOpen size={16} /> Catalog
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'floor3d' ? 'active' : ''}`} onClick={() => navigateTo('floor3d')}>
-            <Box size={16} /> 3D Floor & Shelves
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'circulation' ? 'active' : ''}`} onClick={() => navigateTo('circulation')}>
-            <BookMarked size={16} /> Circulation Desk
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'lists' ? 'active' : ''}`} onClick={() => navigateTo('lists')}>
-            <ListChecks size={16} /> Reading Lists
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => navigateTo('members')}>
-            <Users size={16} /> Members & Fines
-          </button>
-          <button type="button" className={`nav-btn ${tab === 'branches' ? 'active' : ''}`} onClick={() => navigateTo('branches')}>
-            <Building2 size={16} /> Branches & Authors
-          </button>
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', flex: 1 }} aria-label="Mobile Links">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`pill-btn ${tab === item.id ? 'active' : ''}`}
+              style={{ justifyContent: 'flex-start', borderRadius: 'var(--radius-sm)', padding: '0.65rem 0.85rem' }}
+              onClick={() => navigateTo(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
         </nav>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
