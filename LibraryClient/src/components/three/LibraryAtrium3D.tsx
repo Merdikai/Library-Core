@@ -1,349 +1,280 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import {
-  createFloorSlateTexture,
-  createPageBlockTexture,
-  createWoodGrainTexture,
-} from '../../three/textures';
+import { createClothBumpTexture, createPageBlockTexture } from '../../three/textures';
 
-const SPINE_COLORS = [
-  0x1d3557, 0x2b2d42, 0x3d405b, 0x5c374c, 0x283618, 0x6b2d2d, 0x1e3a3a, 0x4a3b2c,
-];
+function buildMultiPartBook(
+  loader: THREE.TextureLoader,
+  coverUrl: string,
+  boardHex: string,
+  bumpTex: THREE.Texture,
+  pageTex: THREE.Texture,
+  w = 1.32,
+  h = 1.84,
+  d = 0.24
+): THREE.Group {
+  const group = new THREE.Group();
+  const coverTex = loader.load(coverUrl);
+  coverTex.colorSpace = THREE.SRGBColorSpace;
+  coverTex.anisotropy = 8;
 
-type CameraPreset = 'atrium' | 'desk' | 'shelves';
+  const boardMat = new THREE.MeshPhysicalMaterial({
+    color: boardHex,
+    bumpMap: bumpTex,
+    bumpScale: 0.008,
+    roughness: 0.58,
+    metalness: 0.06,
+    sheen: 0.3,
+  });
 
-const PRESETS: Record<CameraPreset, { pos: [number, number, number]; look: [number, number, number] }> = {
-  atrium: { pos: [0.6, 2.25, 6.4], look: [0, 1.4, -1.2] },
-  desk: { pos: [-1.1, 1.85, 3.2], look: [0.3, 1.15, 1.35] },
-  shelves: { pos: [0.0, 2.0, 2.2], look: [0, 1.9, -2.3] },
-};
+  const frontMat = new THREE.MeshPhysicalMaterial({
+    map: coverTex,
+    bumpMap: bumpTex,
+    bumpScale: 0.006,
+    roughness: 0.42,
+    metalness: 0.1,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.25,
+  });
+
+  const pageMat = new THREE.MeshStandardMaterial({
+    map: pageTex,
+    roughness: 0.88,
+  });
+
+  const boardT = 0.026;
+  const pages = new THREE.Mesh(
+    new RoundedBoxGeometry(w - 0.07, h - 0.08, d - boardT * 2, 2, 0.008),
+    pageMat
+  );
+  pages.castShadow = true;
+  pages.receiveShadow = true;
+  group.add(pages);
+
+  const backBoard = new THREE.Mesh(new RoundedBoxGeometry(w, h, boardT, 2, 0.008), boardMat);
+  backBoard.position.set(0, 0, -d / 2 + boardT / 2);
+  backBoard.castShadow = true;
+  group.add(backBoard);
+
+  const spine = new THREE.Mesh(new RoundedBoxGeometry(boardT + 0.008, h, d, 3, 0.012), boardMat);
+  spine.position.set(-w / 2 + boardT / 2, 0, 0);
+  spine.castShadow = true;
+  group.add(spine);
+
+  const frontBoard = new THREE.Mesh(
+    new RoundedBoxGeometry(w, h, boardT, 2, 0.008),
+    [boardMat, boardMat, boardMat, boardMat, frontMat, boardMat]
+  );
+  frontBoard.position.set(0, 0, d / 2 - boardT / 2);
+  frontBoard.castShadow = true;
+  group.add(frontBoard);
+
+  return group;
+}
 
 export function LibraryAtrium3D() {
   const mountRef = useRef<HTMLDivElement>(null);
-  const [preset, setPreset] = useState<CameraPreset>('atrium');
-  const presetRef = useRef<CameraPreset>('atrium');
+  const [autoRotate, setAutoRotate] = useState(true);
+  const autoRotateRef = useRef(true);
 
   useEffect(() => {
-    presetRef.current = preset;
-  }, [preset]);
+    autoRotateRef.current = autoRotate;
+  }, [autoRotate]);
 
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    RectAreaLightUniformsLib.init();
-
     const width = container.clientWidth || 680;
-    const height = container.clientHeight || 360;
+    const height = container.clientHeight || 380;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x11100e);
-    scene.fog = new THREE.FogExp2(0x11100e, 0.042);
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 60);
-    camera.position.set(...PRESETS.atrium.pos);
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
+    camera.position.set(2.4, 2.15, 3.8);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.24, 0.55, 0.85));
-    composer.addPass(new OutputPass());
-
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    // Cool daylight pouring through architectural side window (RectAreaLight)
-    const windowLight = new THREE.RectAreaLight(0xebf5ff, 4.5, 3.2, 3.4);
-    windowLight.position.set(-5.2, 2.4, 0.5);
-    windowLight.lookAt(0, 1.2, 0.2);
-    scene.add(windowLight);
+    const loader = new THREE.TextureLoader();
 
-    const sunKey = new THREE.DirectionalLight(0xfff4e2, 1.35);
-    sunKey.position.set(-4.5, 6.5, 4.5);
-    sunKey.castShadow = true;
-    sunKey.shadow.mapSize.set(1024, 1024);
-    sunKey.shadow.camera.left = -5;
-    sunKey.shadow.camera.right = 5;
-    sunKey.shadow.camera.top = 5;
-    sunKey.shadow.camera.bottom = -5;
-    scene.add(sunKey);
+    // Warm studio key light + cool skylight rim
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.4);
+    keyLight.position.set(4, 6, 4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.left = -3;
+    keyLight.shadow.camera.right = 3;
+    keyLight.shadow.camera.top = 3;
+    keyLight.shadow.camera.bottom = -3;
+    scene.add(keyLight);
 
-    // Warm 2700K Brass Banker's Lamp with physical decay=2
-    const lampLight = new THREE.PointLight(0xffaa55, 8.5, 11, 2);
-    lampLight.position.set(1.35, 1.78, 1.42);
-    lampLight.castShadow = true;
-    scene.add(lampLight);
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 1.0);
+    rimLight.position.set(-4, 3, -3);
+    scene.add(rimLight);
 
-    // Physical Materials
-    const woodTex = createWoodGrainTexture('#543723', '#29180d');
-    const oakMat = new THREE.MeshPhysicalMaterial({
-      map: woodTex,
-      roughness: 0.45,
-      metalness: 0.04,
-      clearcoat: 0.22,
-      clearcoatRoughness: 0.2,
-    });
-    const plasterMat = new THREE.MeshStandardMaterial({ color: 0x221f1c, roughness: 0.92 });
-    const floorMat = new THREE.MeshPhysicalMaterial({
-      map: createFloorSlateTexture(),
-      roughness: 0.42,
-      metalness: 0.06,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.25,
-    });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.92 });
-    const leatherMat = new THREE.MeshPhysicalMaterial({ color: 0x3b2318, roughness: 0.55, sheen: 0.35, clearcoat: 0.12 });
-    const glassMat = new THREE.MeshPhysicalMaterial({
-      metalness: 0,
-      roughness: 0.08,
-      transmission: 0.92,
-      thickness: 0.4,
-      ior: 1.5,
-    });
-    const pageMat = new THREE.MeshStandardMaterial({ map: createPageBlockTexture(), roughness: 0.88 });
+    // Real photographic travertine plinth resting on dark walnut surface
+    const travertineTex = loader.load('/assets/materials/travertine-floor.jpg');
+    travertineTex.colorSpace = THREE.SRGBColorSpace;
+    travertineTex.anisotropy = 8;
 
-    // Travertine/Slate Floor & Plaster Back/Side Walls
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 18), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
+    const walnutTex = loader.load('/assets/materials/walnut-wood.jpg');
+    walnutTex.colorSpace = THREE.SRGBColorSpace;
+    walnutTex.anisotropy = 8;
 
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 8), plasterMat);
-    backWall.position.set(0, 4, -2.7);
-    backWall.receiveShadow = true;
-    scene.add(backWall);
-
-    // Architectural Window Frame & Frosted Daylight Glass on Left Wall
-    const windowFrame = new THREE.Mesh(new RoundedBoxGeometry(0.14, 3.6, 3.4, 2, 0.02), oakMat);
-    windowFrame.position.set(-5.35, 2.4, 0.5);
-    scene.add(windowFrame);
-
-    const windowPane = new THREE.Mesh(new THREE.BoxGeometry(0.04, 3.3, 3.1), glassMat);
-    windowPane.position.set(-5.25, 2.4, 0.5);
-    scene.add(windowPane);
-
-    // 3 Oak Bookshelf Bays with Crown Molding
-    for (let bay = -1; bay <= 1; bay++) {
-      const bayX = bay * 2.75;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.2, 0.08), oakMat);
-      back.position.set(bayX, 2.1, -2.58);
-      back.receiveShadow = true;
-      scene.add(back);
-
-      const crown = new THREE.Mesh(new RoundedBoxGeometry(2.74, 0.14, 0.64, 2, 0.02), oakMat);
-      crown.position.set(bayX, 4.24, -2.32);
-      crown.castShadow = true;
-      scene.add(crown);
-
-      for (const side of [-1.26, 1.26]) {
-        const upright = new THREE.Mesh(new RoundedBoxGeometry(0.1, 4.2, 0.56, 2, 0.015), oakMat);
-        upright.position.set(bayX + side, 2.1, -2.32);
-        upright.castShadow = true;
-        upright.receiveShadow = true;
-        scene.add(upright);
-      }
-
-      for (let shelf = 0; shelf < 5; shelf++) {
-        const sy = 0.35 + shelf * 0.85;
-        const plank = new THREE.Mesh(new RoundedBoxGeometry(2.55, 0.055, 0.52, 2, 0.01), oakMat);
-        plank.position.set(bayX, sy, -2.32);
-        plank.castShadow = true;
-        plank.receiveShadow = true;
-        scene.add(plank);
-
-        let cursor = -1.12;
-        while (cursor < 1.05) {
-          const bw = 0.065 + Math.random() * 0.05;
-          const bh = 0.44 + Math.random() * 0.24;
-          const bd = 0.34 + Math.random() * 0.06;
-          const color = SPINE_COLORS[Math.floor(Math.random() * SPINE_COLORS.length)];
-          const book = new THREE.Mesh(
-            new RoundedBoxGeometry(bw, bh, bd, 2, 0.008),
-            new THREE.MeshPhysicalMaterial({ color, roughness: 0.55, metalness: 0.08, sheen: 0.28 })
-          );
-          book.position.set(bayX + cursor + bw / 2, sy + 0.025 + bh / 2, -2.28);
-          book.castShadow = true;
-          book.receiveShadow = true;
-          scene.add(book);
-          cursor += bw + 0.012;
-        }
-      }
-    }
-
-    // Walnut Reading Desk
-    const deskTop = new THREE.Mesh(new RoundedBoxGeometry(3.8, 0.095, 1.5, 3, 0.02), oakMat);
-    deskTop.position.set(0, 0.92, 1.35);
-    deskTop.castShadow = true;
-    deskTop.receiveShadow = true;
-    scene.add(deskTop);
-
-    for (const lx of [-1.7, 1.7]) {
-      for (const lz of [0.7, 2.0]) {
-        const leg = new THREE.Mesh(new RoundedBoxGeometry(0.085, 0.92, 0.085, 2, 0.015), oakMat);
-        leg.position.set(lx, 0.46, lz);
-        leg.castShadow = true;
-        scene.add(leg);
-      }
-    }
-
-    // Leather Reading Chair behind desk
-    const chairSeat = new THREE.Mesh(new RoundedBoxGeometry(0.85, 0.14, 0.8, 3, 0.04), leatherMat);
-    chairSeat.position.set(-0.2, 0.55, 2.35);
-    chairSeat.castShadow = true;
-    scene.add(chairSeat);
-
-    const chairBack = new THREE.Mesh(new RoundedBoxGeometry(0.85, 0.78, 0.14, 3, 0.04), leatherMat);
-    chairBack.position.set(-0.2, 0.98, 2.7);
-    chairBack.rotation.x = 0.08;
-    chairBack.castShadow = true;
-    scene.add(chairBack);
-
-    // Brass Banker's Lamp
-    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 24), brassMat);
-    lampBase.position.set(1.35, 0.99, 1.45);
-    lampBase.castShadow = true;
-    scene.add(lampBase);
-
-    const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.56, 16), brassMat);
-    lampStem.position.set(1.35, 1.28, 1.45);
-    scene.add(lampStem);
-
-    const lampShade = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.22, 0.16, 24, 1, true, 0, Math.PI),
+    const tableBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.4, 0.12, 64),
       new THREE.MeshPhysicalMaterial({
-        color: 0x0f5132,
-        emissive: 0x15803d,
-        emissiveIntensity: 0.28,
-        roughness: 0.2,
-        clearcoat: 0.85,
-        side: THREE.DoubleSide,
+        map: walnutTex,
+        bumpMap: walnutTex,
+        bumpScale: 0.015,
+        roughness: 0.45,
+        clearcoat: 0.25,
       })
     );
-    lampShade.position.set(1.35, 1.58, 1.45);
-    lampShade.rotation.z = Math.PI / 2;
-    lampShade.rotation.y = 0.4;
-    scene.add(lampShade);
+    tableBase.position.y = -0.52;
+    tableBase.receiveShadow = true;
+    scene.add(tableBase);
 
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.042, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xffdca8 })
+    const plinth = new THREE.Mesh(
+      new RoundedBoxGeometry(2.35, 0.22, 2.35, 3, 0.03),
+      new THREE.MeshPhysicalMaterial({
+        map: travertineTex,
+        bumpMap: travertineTex,
+        bumpScale: 0.01,
+        roughness: 0.38,
+        clearcoat: 0.2,
+      })
     );
-    bulb.position.set(1.35, 1.52, 1.45);
-    scene.add(bulb);
+    plinth.position.y = -0.35;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    scene.add(plinth);
 
-    // Open Book + Stacked Volumes on Desk
-    const openLeft = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.032, 0.56, 2, 0.006), pageMat);
-    openLeft.position.set(-0.32, 0.99, 1.35);
-    openLeft.rotation.z = 0.08;
-    openLeft.castShadow = true;
-    scene.add(openLeft);
+    const bumpTex = createClothBumpTexture();
+    const pageTex = createPageBlockTexture();
 
-    const openRight = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.032, 0.56, 2, 0.006), pageMat);
-    openRight.position.set(0.1, 0.99, 1.35);
-    openRight.rotation.z = -0.08;
-    openRight.castShadow = true;
-    scene.add(openRight);
-
-    const stackBook = new THREE.Mesh(
-      new RoundedBoxGeometry(0.44, 0.09, 0.6, 2, 0.012),
-      new THREE.MeshPhysicalMaterial({ color: 0x7c2d12, roughness: 0.52, sheen: 0.3 })
+    // Base volume lying flat on travertine plinth
+    const baseBook = buildMultiPartBook(
+      loader,
+      '/assets/covers/ethiopian-classic.jpg',
+      '#2c1a12',
+      bumpTex,
+      pageTex,
+      1.36,
+      1.88,
+      0.24
     );
-    stackBook.position.set(-1.15, 1.01, 1.3);
-    stackBook.rotation.y = 0.22;
-    stackBook.castShadow = true;
-    scene.add(stackBook);
+    baseBook.rotation.x = -Math.PI / 2;
+    baseBook.rotation.z = 0.28;
+    baseBook.position.set(-0.08, -0.12, 0.05);
+    scene.add(baseBook);
 
-    let mouseX = 0;
-    let mouseY = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 0.7;
-      mouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 0.25;
-    };
-    container.addEventListener('pointermove', onPointerMove);
+    // Hero volume resting atop at an architectural angle
+    const heroBook = buildMultiPartBook(
+      loader,
+      '/assets/covers/clean-architecture.jpg',
+      '#152232',
+      bumpTex,
+      pageTex,
+      1.32,
+      1.82,
+      0.22
+    );
+    heroBook.rotation.x = -Math.PI / 2 + 0.18;
+    heroBook.rotation.z = -0.18;
+    heroBook.rotation.y = 0.06;
+    heroBook.position.set(0.08, 0.22, -0.02);
+    scene.add(heroBook);
 
-    const currentLook = new THREE.Vector3(...PRESETS.atrium.look);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.enableZoom = false;
+    controls.minPolarAngle = 0.45;
+    controls.maxPolarAngle = Math.PI / 2 - 0.12;
+    controls.target.set(0, 0.1, 0);
+
     let animId = 0;
-
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      const target = PRESETS[presetRef.current];
-
-      camera.position.x += (target.pos[0] + mouseX - camera.position.x) * 0.05;
-      camera.position.y += (target.pos[1] - mouseY - camera.position.y) * 0.05;
-      camera.position.z += (target.pos[2] - camera.position.z) * 0.05;
-
-      currentLook.x += (target.look[0] - currentLook.x) * 0.06;
-      currentLook.y += (target.look[1] - currentLook.y) * 0.06;
-      currentLook.z += (target.look[2] - currentLook.z) * 0.06;
-      camera.lookAt(currentLook);
-
-      composer.render();
+      controls.autoRotate = autoRotateRef.current;
+      controls.autoRotateSpeed = 0.9;
+      controls.update();
+      renderer.render(scene, camera);
     };
     animate();
 
     const onResize = () => {
       if (!container) return;
       const w = container.clientWidth || 680;
-      const h = container.clientHeight || 360;
+      const h = container.clientHeight || 380;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
-      composer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
 
     return () => {
       cancelAnimationFrame(animId);
-      container.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
-      composer.dispose();
+      controls.dispose();
       pmrem.dispose();
       renderer.dispose();
     };
   }, []);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320 }}>
-      <div ref={mountRef} style={{ width: '100%', height: '100%', minHeight: 320 }} aria-label="Interactive 3D Library Reading Room" />
-      <div style={{ position: 'absolute', bottom: 12, left: 12, display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-        {(['atrium', 'desk', 'shelves'] as CameraPreset[]).map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => setPreset(p)}
-            style={{
-              padding: '0.32rem 0.7rem',
-              borderRadius: '999px',
-              border: '1px solid rgba(255,255,255,0.18)',
-              background: preset === p ? 'rgba(255,255,255,0.92)' : 'rgba(18,16,14,0.72)',
-              color: preset === p ? '#141210' : '#f5efe6',
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              backdropFilter: 'blur(8px)',
-              textTransform: 'capitalize',
-            }}
-          >
-            {p} View
-          </button>
-        ))}
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: 340,
+        backgroundImage: 'linear-gradient(to bottom, rgba(14,12,10,0.42), rgba(14,12,10,0.75)), url(/assets/library-hero.jpg)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}
+    >
+      <div
+        ref={mountRef}
+        style={{ width: '100%', height: '100%', minHeight: 340, cursor: 'grab' }}
+        aria-label="Interactive 3D Collector's Edition Book Pedestal"
+      />
+      <div style={{ position: 'absolute', bottom: 12, left: 12, right: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none' }}>
+        <span className="badge" style={{ background: 'rgba(18,16,14,0.75)', color: '#f5efe6', borderColor: 'rgba(255,255,255,0.16)', backdropFilter: 'blur(8px)' }}>
+          Interactive 3D Editions • Drag to inspect
+        </span>
+        <button
+          type="button"
+          onClick={() => setAutoRotate((r) => !r)}
+          style={{
+            pointerEvents: 'auto',
+            padding: '0.32rem 0.72rem',
+            borderRadius: '999px',
+            border: '1px solid rgba(255,255,255,0.2)',
+            background: 'rgba(18,16,14,0.78)',
+            color: '#f5efe6',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          {autoRotate ? 'Pause Orbit' : 'Resume Orbit'}
+        </button>
       </div>
     </div>
   );
