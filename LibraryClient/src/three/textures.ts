@@ -56,19 +56,19 @@ export function createClothBumpTexture(): THREE.CanvasTexture {
 
 export function createPageBlockTexture(): THREE.CanvasTexture {
   const [canvas, ctx] = makeCanvas(256, 512);
-  ctx.fillStyle = '#efe5d2';
+  ctx.fillStyle = '#cbba9c';
   ctx.fillRect(0, 0, 256, 512);
 
   for (let x = 0; x < 256; x += 2) {
-    ctx.fillStyle = x % 4 === 0 ? 'rgba(120, 95, 65, 0.14)' : 'rgba(255, 252, 245, 0.25)';
+    ctx.fillStyle = x % 4 === 0 ? 'rgba(72, 52, 32, 0.22)' : 'rgba(232, 220, 198, 0.16)';
     ctx.fillRect(x, 0, 1, 512);
   }
 
   const grad = ctx.createLinearGradient(0, 0, 256, 0);
-  grad.addColorStop(0, 'rgba(0,0,0,0.16)');
-  grad.addColorStop(0.12, 'rgba(0,0,0,0)');
-  grad.addColorStop(0.88, 'rgba(0,0,0,0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.12)');
+  grad.addColorStop(0, 'rgba(0,0,0,0.28)');
+  grad.addColorStop(0.14, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.86, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.22)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 512);
 

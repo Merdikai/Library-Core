@@ -53,7 +53,7 @@ export function BookInspector3D({ book }: Props) {
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.18, 0.5, 0.88));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.06, 0.4, 0.96));
     composer.addPass(new OutputPass());
 
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -120,8 +120,10 @@ export function BookInspector3D({ book }: Props) {
 
     const pageMat = new THREE.MeshStandardMaterial({
       map: pageTex,
-      roughness: 0.88,
+      color: 0xd6c7ac,
+      roughness: 0.96,
       metalness: 0.0,
+      envMapIntensity: 0.22,
     });
 
     const bookW = 1.42;

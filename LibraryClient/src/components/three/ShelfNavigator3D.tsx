@@ -179,7 +179,13 @@ export function ShelfNavigator3D({ books, onSelectBook }: Props) {
     // Multi-Part Photorealistic Books on Shelves
     const bumpTex = createClothBumpTexture();
     const pageTex = createPageBlockTexture();
-    const pageMat = new THREE.MeshStandardMaterial({ map: pageTex, roughness: 0.88 });
+    const pageMat = new THREE.MeshStandardMaterial({
+      map: pageTex,
+      color: 0xd6c7ac,
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.22,
+    });
 
     const interactiveGroups: THREE.Group[] = [];
     const groupToBook = new Map<THREE.Group, BookDto>();

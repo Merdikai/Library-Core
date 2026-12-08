@@ -41,7 +41,10 @@ function buildMultiPartBook(
 
   const pageMat = new THREE.MeshStandardMaterial({
     map: pageTex,
-    roughness: 0.88,
+    color: 0xd6c7ac,
+    roughness: 0.96,
+    metalness: 0.0,
+    envMapIntensity: 0.22,
   });
 
   const boardT = 0.026;
