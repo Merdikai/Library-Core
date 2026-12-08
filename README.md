@@ -4,32 +4,35 @@
   <p><strong>Clean Architecture .NET 10 Library OS • MediatR &amp; AutoMapper • Real-Life Three.js • Role-Based Access Control</strong></p>
 </div>
 
+---
+
+## Live Application Showcase
+
+### 1. The Atrium — Editorial Bento & 3D Collector's Stage *(Paper Theme)*
 <p align="center">
-  <img src="LibraryClient/public/assets/library-hero.jpg" alt="LibraryCore Architectural Atrium" width="100%" />
+  <img src="docs/screenshots/atrium-paper.png" alt="The Atrium - Paper Theme" width="100%" />
 </p>
+
+### 2. Admin Command & Analytics *(Obsidian Theme)*
+<p align="center">
+  <img src="docs/screenshots/atrium-obsidian-admin.png" alt="Admin Atrium - Obsidian Theme" width="100%" />
+</p>
+
+### 3. Knowledge Catalog & Interactive 3D Book Inspector
+| Knowledge Catalog Exhibition | Interactive 3D Hardcover Book Inspector |
+| :---: | :---: |
+| <img src="docs/screenshots/catalog-exhibition.png" alt="Catalog Exhibition" width="100%" /> | <img src="docs/screenshots/book-inspector-3d.png" alt="3D Book Inspector Modal" width="100%" /> |
+
+### 4. 3D Reading Room & Staff Circulation Desk *(Midnight Theme)*
+| 3D Reading Room (Walnut Alcoves & Travertine) | Staff Circulation Desk (Midnight Theme) |
+| :---: | :---: |
+| <img src="docs/screenshots/room-3d.png" alt="3D Reading Room" width="100%" /> | <img src="docs/screenshots/circulation-midnight.png" alt="Circulation Desk - Midnight Theme" width="100%" /> |
 
 ---
 
 ## Overview
 
 **LibraryCore** is a full-stack, enterprise **Clean Architecture** Library Management System built with **.NET 10**, **MediatR (`ISender`)**, **AutoMapper (`IMapper`)**, **FluentValidation**, **Entity Framework Core** (SQLite & PostgreSQL), and a responsive **React 19 + TypeScript + Three.js** editorial frontend.
-
-### Curated Editorial Covers & 3D Reading Room
-
-<p align="center">
-  <img src="LibraryClient/public/assets/covers/clean-architecture.jpg" alt="Clean Architecture Cover" width="15%" />
-  <img src="LibraryClient/public/assets/covers/ddia.jpg" alt="Designing Data-Intensive Applications Cover" width="15%" />
-  <img src="LibraryClient/public/assets/covers/ethiopian-classic.jpg" alt="Ethiopian Classic Cover" width="15%" />
-  <img src="LibraryClient/public/assets/covers/design-things.jpg" alt="Design of Everyday Things Cover" width="15%" />
-  <img src="LibraryClient/public/assets/covers/cosmos.jpg" alt="Cosmos Cover" width="15%" />
-  <img src="LibraryClient/public/assets/covers/sapiens.jpg" alt="Sapiens Cover" width="15%" />
-</p>
-
-<p align="center">
-  <img src="LibraryClient/public/assets/featured-collection.jpg" alt="Featured Hardcover Collection" width="100%" />
-</p>
-
----
 
 ## Clean Architecture Structure
 
