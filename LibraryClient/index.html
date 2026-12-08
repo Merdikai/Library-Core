@@ -7,8 +7,8 @@
     <script>
       try {
         var saved = localStorage.getItem('color-scheme');
-        if (saved === 'light' || saved === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = saved;
+        if (saved === 'light' || saved === 'dark' || saved === 'midnight') {
+          document.querySelector('meta[name="color-scheme"]').content = saved === 'light' ? 'light' : 'dark';
           document.documentElement.setAttribute('data-theme', saved);
         } else {
           document.querySelector('meta[name="color-scheme"]').content = 'light';

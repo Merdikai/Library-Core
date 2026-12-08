@@ -86,6 +86,30 @@
   color-scheme: light;
 }
 
+:root[data-theme='midnight'] {
+  color-scheme: dark;
+  --bg-canvas: #090e1a;
+  --bg-surface: #111827;
+  --bg-elevated: #1e293b;
+  --bg-pill: rgba(17, 24, 39, 0.86);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --border-hairline: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+
+  --accent-primary: #38bdf8;
+  --accent-primary-ink: #082f49;
+  --status-success: #34d399;
+  --status-warning: #fbbf24;
+  --status-danger: #f87171;
+
+  --shadow-editorial: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 44px -18px rgba(2, 6, 23, 0.75);
+  --shadow-book: 0 16px 32px -10px rgba(2, 6, 23, 0.75), 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+
 @supports (background: linear-gradient(in oklab, white, black)) {
   :root {
     --in-oklab: in oklab;

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sparkles, Sun } from 'lucide-react';
 
-type ThemeChoice = 'light dark' | 'light' | 'dark';
+type ThemeChoice = 'light' | 'dark' | 'midnight';
 
 export function ThemeToggle() {
-  const [scheme, setScheme] = useState<ThemeChoice>(() => {
+  const [theme, setTheme] = useState<ThemeChoice>(() => {
     try {
       const saved = localStorage.getItem('color-scheme');
-      if (saved === 'light' || saved === 'dark') return saved;
+      if (saved === 'light' || saved === 'dark' || saved === 'midnight') return saved;
     } catch {
       // ignore storage errors
     }
@@ -16,28 +16,19 @@ export function ThemeToggle() {
 
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-    if (meta) meta.content = scheme;
+    if (meta) meta.content = theme === 'light' ? 'light' : 'dark';
 
-    const root = document.documentElement;
-    if (scheme === 'light dark') {
-      root.removeAttribute('data-theme');
-    } else {
-      root.setAttribute('data-theme', scheme);
-    }
+    document.documentElement.setAttribute('data-theme', theme);
 
     try {
-      if (scheme === 'light dark') {
-        localStorage.removeItem('color-scheme');
-      } else {
-        localStorage.setItem('color-scheme', scheme);
-      }
+      localStorage.setItem('color-scheme', theme);
     } catch {
       // ignore
     }
-  }, [scheme]);
+  }, [theme]);
 
   const cycle = () => {
-    setScheme((prev) => (prev === 'light' ? 'dark' : prev === 'dark' ? 'light dark' : 'light'));
+    setTheme((prev) => (prev === 'light' ? 'dark' : prev === 'dark' ? 'midnight' : 'light'));
   };
 
   return (
@@ -45,11 +36,11 @@ export function ThemeToggle() {
       type="button"
       className="btn"
       onClick={cycle}
-      title={`Theme: ${scheme === 'light dark' ? 'System' : scheme}`}
-      aria-label="Toggle color scheme"
+      title={`Switch theme (Current: ${theme})`}
+      aria-label="Toggle color theme"
     >
-      {scheme === 'dark' ? <Moon size={15} /> : scheme === 'light' ? <Sun size={15} /> : <Monitor size={15} />}
-      <span>{scheme === 'dark' ? 'Obsidian' : scheme === 'light' ? 'Paper' : 'System'}</span>
+      {theme === 'light' ? <Sun size={15} /> : theme === 'dark' ? <Moon size={15} /> : <Sparkles size={15} />}
+      <span>{theme === 'light' ? 'Paper' : theme === 'dark' ? 'Obsidian' : 'Midnight'}</span>
     </button>
   );
 }
