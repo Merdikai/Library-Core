@@ -12,6 +12,8 @@ public class AppUser : BaseEntity
     public int? MemberId { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime? LastLoginAt { get; set; }
+    public int FailedLoginAttempts { get; set; }
+    public DateTime? LockoutEndUtc { get; set; }
 
     public Member? Member { get; set; }
 }

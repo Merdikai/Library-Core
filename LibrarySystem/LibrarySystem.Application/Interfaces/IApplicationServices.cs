@@ -5,9 +5,11 @@ namespace LibrarySystem.Application.Interfaces;
 public interface ICurrentUserService
 {
     int? UserId { get; }
+    int? MemberId { get; }
     string? Username { get; }
     string? Role { get; }
     bool IsAuthenticated { get; }
+    bool IsStaff { get; }
 }
 
 public interface IDateTimeService

@@ -16,6 +16,9 @@ public sealed class AuthHandlers(
     IRequestHandler<LoginCommand, AuthResponseDto>,
     IRequestHandler<RegisterCommand, AuthResponseDto>
 {
+    private const int MaxFailedAttempts = 5;
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
     public async Task<AuthResponseDto> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
         var key = request.UsernameOrEmail.Trim().ToLowerInvariant();
@@ -26,11 +29,49 @@ public sealed class AuthHandlers(
         var user = users.FirstOrDefault()
             ?? throw new ForbiddenAccessException("Invalid credentials.");
 
-        if (!passwordHasher.Verify(request.Password, user.PasswordHash))
-            throw new ForbiddenAccessException("Invalid credentials.");
+        if (!user.IsActive)
+            throw new ForbiddenAccessException("This account has been deactivated.");
 
+        if (user.LockoutEndUtc.HasValue && user.LockoutEndUtc.Value > DateTime.UtcNow)
+        {
+            var mins = Math.Ceiling((user.LockoutEndUtc.Value - DateTime.UtcNow).TotalMinutes);
+            throw new ForbiddenAccessException($"Account temporarily locked due to failed attempts. Try again in {mins} minute(s).");
+        }
+
+        if (!passwordHasher.Verify(request.Password, user.PasswordHash))
+        {
+            user.FailedLoginAttempts++;
+            if (user.FailedLoginAttempts >= MaxFailedAttempts)
+            {
+                user.LockoutEndUtc = DateTime.UtcNow.Add(LockoutDuration);
+                await unitOfWork.AuditLogs.AddAsync(new AuditLog
+                {
+                    EntityName = nameof(AppUser),
+                    EntityId = user.Id.ToString(),
+                    Action = "ACCOUNT_LOCKED",
+                    PerformedBy = user.Username,
+                    Details = $"Account locked for {LockoutDuration.TotalMinutes}m after {MaxFailedAttempts} failed attempts."
+                }, cancellationToken);
+            }
+            unitOfWork.Users.Update(user);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            throw new ForbiddenAccessException("Invalid credentials.");
+        }
+
+        user.FailedLoginAttempts = 0;
+        user.LockoutEndUtc = null;
         user.LastLoginAt = DateTime.UtcNow;
         unitOfWork.Users.Update(user);
+
+        await unitOfWork.AuditLogs.AddAsync(new AuditLog
+        {
+            EntityName = nameof(AppUser),
+            EntityId = user.Id.ToString(),
+            Action = "LOGIN",
+            PerformedBy = user.Username,
+            Details = $"Signed in as {user.Role}"
+        }, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var token = tokenService.GenerateAccessToken(user);
@@ -77,6 +118,16 @@ public sealed class AuthHandlers(
             IsActive = true
         };
         await unitOfWork.Users.AddAsync(user, cancellationToken);
+
+        await unitOfWork.AuditLogs.AddAsync(new AuditLog
+        {
+            EntityName = nameof(AppUser),
+            EntityId = username,
+            Action = "REGISTER",
+            PerformedBy = username,
+            Details = $"New member account registered ({member.MemberCode})"
+        }, cancellationToken);
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var token = tokenService.GenerateAccessToken(user);
