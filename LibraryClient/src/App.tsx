@@ -414,9 +414,9 @@ export function App() {
     { id: 'floor3d', label: '3D Room', icon: <Box size={14} /> },
     ...(roleView !== 'guest'
       ? [
-          { id: 'circulation' as Tab, label: roleView === 'staff' ? 'Circulation' : 'My Loans', icon: <BookMarked size={14} /> },
-          { id: 'lists' as Tab, label: roleView === 'staff' ? 'Lists' : 'My Lists', icon: <ListChecks size={14} /> },
-        ]
+        { id: 'circulation' as Tab, label: roleView === 'staff' ? 'Circulation' : 'My Loans', icon: <BookMarked size={14} /> },
+        { id: 'lists' as Tab, label: roleView === 'staff' ? 'Lists' : 'My Lists', icon: <ListChecks size={14} /> },
+      ]
       : []),
     ...(roleView === 'staff' ? [{ id: 'members' as Tab, label: 'Members', icon: <Users size={14} /> }] : []),
     { id: 'branches', label: 'Branches', icon: <Building2 size={14} /> },
@@ -692,7 +692,20 @@ export function App() {
         )}
 
         {tab === 'catalog' && (
-          <section className="catalog-shell">
+          <>
+            <div className="page-band">
+              <div>
+                <span className="eyebrow">Exhibition Collection</span>
+                <h1 className="page-band-title">Knowledge Catalog</h1>
+                <p className="page-band-sub">Browse monographs, classics, and live shelf availability across all branches.</p>
+              </div>
+              {roleView === 'staff' && (
+                <button type="button" className="btn btn-primary" onClick={() => setShowAddBook(true)}>
+                  <Plus size={14} /> Add Volume
+                </button>
+              )}
+            </div>
+            <section className="catalog-shell">
             <aside className="filter-rail">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h2 style={{ fontSize: '1.1rem' }}>Filter Archive</h2>
@@ -757,14 +770,33 @@ export function App() {
               ))}
             </div>
           </section>
+          </>
         )}
 
         {tab === 'floor3d' && (
-          <ShelfNavigator3D books={books} onSelectBook={setSelectedBook} />
+          <>
+            <div className="page-band">
+              <div>
+                <span className="eyebrow">Spatial Archive</span>
+                <h1 className="page-band-title">3D Reading Room</h1>
+                <p className="page-band-sub">Orbit the walnut alcoves and click any hardcover volume to inspect or borrow.</p>
+              </div>
+            </div>
+            <ShelfNavigator3D books={books} onSelectBook={setSelectedBook} />
+          </>
         )}
 
         {tab === 'circulation' && roleView !== 'guest' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="page-band">
+              <div>
+                <span className="eyebrow">{roleView === 'staff' ? 'Staff Operations' : 'Personal Ledger'}</span>
+                <h1 className="page-band-title">{roleView === 'staff' ? 'Circulation Desk' : 'My Loans & Holds'}</h1>
+                <p className="page-band-sub">
+                  {roleView === 'staff' ? 'Check out volumes, scan overdue accounts, and manage reservation queues.' : 'Track your active loans, renew due dates, and manage holds.'}
+                </p>
+              </div>
+            </div>
             {roleView === 'staff' && (
               <section className="panel">
                 <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
@@ -889,6 +921,13 @@ export function App() {
 
         {tab === 'lists' && roleView !== 'guest' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="page-band">
+              <div>
+                <span className="eyebrow">Curated Collections</span>
+                <h1 className="page-band-title">{roleView === 'staff' ? 'Reading Lists' : 'My Reading Lists'}</h1>
+                <p className="page-band-sub">Organize reading syllabi, research bibliographies, and personal bookmarks.</p>
+              </div>
+            </div>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
                 <h2 style={{ fontSize: '1.15rem' }}>Create Curated Reading List</h2>
@@ -974,6 +1013,13 @@ export function App() {
 
         {tab === 'members' && roleView === 'staff' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="page-band">
+              <div>
+                <span className="eyebrow">Governance &amp; Tiers</span>
+                <h1 className="page-band-title">Member Registry</h1>
+                <p className="page-band-sub">Register readers, manage tier quotas, settle fines, and issue digital cards.</p>
+              </div>
+            </div>
             <section className="panel">
               <div className="panel-header" style={{ marginBottom: '0.75rem' }}>
                 <h2 style={{ fontSize: '1.15rem' }}>Register New Member</h2>
@@ -1056,7 +1102,15 @@ export function App() {
         )}
 
         {tab === 'branches' && (
-          <div className="grid-2">
+          <>
+            <div className="page-band">
+              <div>
+                <span className="eyebrow">Network &amp; Contributors</span>
+                <h1 className="page-band-title">Branches, Authors &amp; Domains</h1>
+                <p className="page-band-sub">Explore physical reading locations, featured authors, and subject classifications.</p>
+              </div>
+            </div>
+            <div className="grid-2">
             <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
               <div className="panel-header" style={{ marginBottom: 0 }}>
                 <h2 style={{ fontSize: '1.15rem' }}>Library Branches</h2>
@@ -1131,6 +1185,7 @@ export function App() {
               </section>
             </div>
           </div>
+          </>
         )}
       </main>
 

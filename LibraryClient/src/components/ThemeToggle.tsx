@@ -11,12 +11,20 @@ export function ThemeToggle() {
     } catch {
       // ignore storage errors
     }
-    return 'dark';
+    return 'light';
   });
 
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
     if (meta) meta.content = scheme;
+
+    const root = document.documentElement;
+    if (scheme === 'light dark') {
+      root.removeAttribute('data-theme');
+    } else {
+      root.setAttribute('data-theme', scheme);
+    }
+
     try {
       if (scheme === 'light dark') {
         localStorage.removeItem('color-scheme');
@@ -29,7 +37,7 @@ export function ThemeToggle() {
   }, [scheme]);
 
   const cycle = () => {
-    setScheme((prev) => (prev === 'dark' ? 'light' : prev === 'light' ? 'light dark' : 'dark'));
+    setScheme((prev) => (prev === 'light' ? 'dark' : prev === 'dark' ? 'light dark' : 'light'));
   };
 
   return (
@@ -40,8 +48,8 @@ export function ThemeToggle() {
       title={`Theme: ${scheme === 'light dark' ? 'System' : scheme}`}
       aria-label="Toggle color scheme"
     >
-      {scheme === 'dark' ? <Moon size={16} /> : scheme === 'light' ? <Sun size={16} /> : <Monitor size={16} />}
-      <span>{scheme === 'dark' ? 'Obsidian' : scheme === 'light' ? 'Alabaster' : 'System'}</span>
+      {scheme === 'dark' ? <Moon size={15} /> : scheme === 'light' ? <Sun size={15} /> : <Monitor size={15} />}
+      <span>{scheme === 'dark' ? 'Obsidian' : scheme === 'light' ? 'Paper' : 'System'}</span>
     </button>
   );
 }

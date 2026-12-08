@@ -156,6 +156,33 @@ h4 {
   gap: 2rem;
 }
 
+.page-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.page-band-title {
+  font-size: clamp(1.65rem, 1.2rem + 1.5vw, 2.35rem);
+  line-height: 1.1;
+  margin-top: 0.35rem;
+}
+
+.page-band-sub {
+  margin: 0.35rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+select option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
 /* Editorial Bento Grid (Asymmetric 12-Column Mosaic) */
 .bento-hero {
   display: grid;

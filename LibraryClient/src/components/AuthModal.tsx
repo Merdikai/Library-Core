@@ -36,6 +36,12 @@ export function AuthModal({ open, onClose, onAuthenticated }: Props) {
   };
   const passwordStrong = Object.values(checks).every(Boolean);
 
+  const fillDemo = (userValue: string, passValue: string) => {
+    setUsername(userValue);
+    setPassword(passValue);
+    setError('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -164,6 +170,32 @@ export function AuthModal({ open, onClose, onAuthenticated }: Props) {
             </button>
           </div>
         </div>
+
+        {mode === 'login' && (
+          <div className="panel" style={{ padding: '0.85rem', background: 'var(--bg-elevated)', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <span className="eyebrow" style={{ fontSize: '0.66rem' }}>Demo Accounts (Click to Fill)</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ justifyContent: 'space-between', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem' }}
+                onClick={() => fillDemo('admin', 'Admin@123')}
+              >
+                <span style={{ fontWeight: 600 }}>Admin</span>
+                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>admin / Admin@123</span>
+              </button>
+              <button
+                type="button"
+                className="btn"
+                style={{ justifyContent: 'space-between', borderRadius: 'var(--radius-sm)', padding: '0.5rem 0.75rem' }}
+                onClick={() => fillDemo('sara', 'Reader@123')}
+              >
+                <span style={{ fontWeight: 600 }}>Reader (Sara)</span>
+                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>sara / Reader@123</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {mode === 'register' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', fontSize: '0.72rem' }}>
