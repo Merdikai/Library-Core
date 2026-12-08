@@ -3,6 +3,7 @@ using LibrarySystem.Application.Commands.Books;
 using LibrarySystem.Application.Queries.Books;
 using LibrarySystem.Domain.Enums;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LibrarySystem.Api.Controllers;
@@ -12,6 +13,7 @@ public sealed record UpdateCopyConditionRequest(BookCondition Condition, bool Is
 
 [ApiController]
 [Route("api/books/{bookId:int}/copies")]
+[Authorize(Roles = "Admin,Librarian")]
 public sealed class BookCopiesController(ISender sender, IMapper mapper) : ControllerBase
 {
     [HttpGet]

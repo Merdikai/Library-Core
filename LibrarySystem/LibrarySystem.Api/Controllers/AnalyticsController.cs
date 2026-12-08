@@ -1,12 +1,14 @@
 using AutoMapper;
 using LibrarySystem.Application.Queries.Operations;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LibrarySystem.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin,Librarian")]
 public sealed class AnalyticsController(ISender sender, IMapper mapper) : ControllerBase
 {
     [HttpGet("dashboard")]

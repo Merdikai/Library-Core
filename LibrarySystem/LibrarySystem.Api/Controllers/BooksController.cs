@@ -2,18 +2,22 @@ using AutoMapper;
 using LibrarySystem.Api.DTOs;
 using LibrarySystem.Application.Commands.Books;
 using LibrarySystem.Application.Commands.Reviews;
+using LibrarySystem.Application.Exceptions;
+using LibrarySystem.Application.Interfaces;
 using LibrarySystem.Application.Queries.Books;
 using LibrarySystem.Application.Queries.Operations;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LibrarySystem.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public sealed class BooksController(ISender sender, IMapper mapper) : ControllerBase
+public sealed class BooksController(ISender sender, IMapper mapper, ICurrentUserService currentUser) : ControllerBase
 {
     [HttpGet]
+    [AllowAnonymous]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? search,
         [FromQuery] int? categoryId,
@@ -31,10 +35,12 @@ public sealed class BooksController(ISender sender, IMapper mapper) : Controller
     }
 
     [HttpGet("featured")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetFeatured([FromQuery] int count = 6, CancellationToken ct = default) =>
         Ok(await sender.Send(new GetFeaturedBooksQuery(count), ct));
 
     [HttpGet("export/csv")]
+    [Authorize(Roles = "Admin,Librarian")]
     public async Task<IActionResult> ExportCsv(CancellationToken ct)
     {
         var csv = await sender.Send(new ExportBooksCsvQuery(), ct);
@@ -42,10 +48,12 @@ public sealed class BooksController(ISender sender, IMapper mapper) : Controller
     }
 
     [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(int id, CancellationToken ct) =>
         Ok(await sender.Send(new GetBookByIdQuery(id), ct));
 
     [HttpPost]
+    [Authorize(Roles = "Admin,Librarian")]
     public async Task<IActionResult> Create([FromBody] CreateBookRequest request, CancellationToken ct)
     {
         var command = mapper.Map<CreateBookCommand>(request);
@@ -54,6 +62,7 @@ public sealed class BooksController(ISender sender, IMapper mapper) : Controller
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin,Librarian")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateBookRequest request, CancellationToken ct)
     {
         var command = new UpdateBookCommand(
@@ -65,10 +74,12 @@ public sealed class BooksController(ISender sender, IMapper mapper) : Controller
     }
 
     [HttpPatch("{id:int}/inventory")]
+    [Authorize(Roles = "Admin,Librarian")]
     public async Task<IActionResult> AdjustInventory(int id, [FromBody] AdjustInventoryRequest request, CancellationToken ct) =>
         Ok(await sender.Send(new AdjustBookInventoryCommand(id, request.DeltaCopies), ct));
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin,Librarian")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         await sender.Send(new DeleteBookCommand(id), ct);
@@ -76,10 +87,18 @@ public sealed class BooksController(ISender sender, IMapper mapper) : Controller
     }
 
     [HttpGet("{id:int}/reviews")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetReviews(int id, CancellationToken ct) =>
         Ok(await sender.Send(new GetBookReviewsQuery(id), ct));
 
     [HttpPost("{id:int}/reviews")]
-    public async Task<IActionResult> AddReview(int id, [FromBody] AddReviewRequest request, CancellationToken ct) =>
-        Ok(await sender.Send(new AddBookReviewCommand(id, request.MemberId, request.Rating, request.Title, request.Comment), ct));
+    [Authorize]
+    public async Task<IActionResult> AddReview(int id, [FromBody] AddReviewRequest request, CancellationToken ct)
+    {
+        var memberId = currentUser.IsStaff
+            ? request.MemberId
+            : currentUser.MemberId ?? throw new ForbiddenAccessException("Only linked member accounts can post reviews.");
+
+        return Ok(await sender.Send(new AddBookReviewCommand(id, memberId, request.Rating, request.Title, request.Comment), ct));
+    }
 }
